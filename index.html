@@ -7,8 +7,8 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/favicon.png" type="image/png" sizes="100x100">
 <link rel="apple-touch-icon" href="assets/favicon.png">
-<link rel="stylesheet" href="styles.css?v=2026-12-14.12">
-<script type="module" src="app.js?v=2026-12-14.12"></script>
+<link rel="stylesheet" href="styles.css?v=2026-12-14.13">
+<script type="module" src="app.js?v=2026-12-14.13"></script>
 </head>
 <body>
 <header class="bar">
@@ -98,6 +98,7 @@
         <button role="tab" data-view="tree" aria-selected="true">Tree</button>
         <button role="tab" data-view="mindmap" aria-selected="false">Mind map</button>
         <button role="tab" data-view="source" aria-selected="false">Source</button>
+        <button role="tab" data-view="adl2" aria-selected="false" id="adl2-tab" title="The archetype, or each archetype a template uses, as ADL 2: converted from ADL 1.4 by ehrtslib, with original_namespace as the namespace">ADL2</button>
       </div>
       <label class="lang">Language <select id="lang"></select></label>
       <label title="Show technical detail: node paths (tree) and the codes of coded values and terms (tree and mind map)"><input type="checkbox" id="show-paths"> Technical</label>
@@ -115,6 +116,7 @@
         <label id="src-file-box" hidden>File <select id="src-file"></select></label>
         <label><input type="checkbox" id="src-wrap"> Wrap lines</label>
         <button id="src-copy" class="ghost">Copy</button>
+        <button id="src-download" class="ghost">Download</button>
         <a id="src-open" class="file-btn" target="_blank" rel="noopener" hidden>Open on host</a>
       </span>
       <span class="mm-tools" hidden>

@@ -2,9 +2,9 @@
 // repository view: the prebuilt index, a live listing when the index doesn't cover the
 // repository, and reading each file's name and description as its row scrolls into view.
 
-import { listRepoPaths } from "./template.js?v=2026-12-14.12";
-import { summarise, fileGroup, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-14.12";
-import { HOST_LABEL } from "./hosts.js?v=2026-12-14.12";
+import { listRepoPaths } from "./template.js?v=2026-12-14.13";
+import { summarise, fileGroup, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-14.13";
+import { HOST_LABEL } from "./hosts.js?v=2026-12-14.13";
 
 // Descriptions are shown in the browser's language when a file has it.
 export const LANG = (navigator.language || "en").split("-")[0].toLowerCase();

@@ -3,11 +3,11 @@
 // lists the templates and archetypes in each one, with the root node's
 // description and a link to view them in the viewer. Runs in the browser.
 
-import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-14.12";
-import { fileGroup, fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-14.12";
-import { cached, store, baseName, repoId, relTime, indexReady, indexed, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-14.12";
-import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-14.12";
-import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-14.12";
+import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-14.13";
+import { fileGroup, fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-14.13";
+import { cached, store, baseName, repoId, relTime, indexReady, indexed, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-14.13";
+import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-14.13";
+import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-14.13";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
