@@ -2,9 +2,9 @@
 // repository view: the prebuilt index, a live listing when the index doesn't cover the
 // repository, and reading each file's name and description as its row scrolls into view.
 
-import { listRepoPaths } from "./template.js?v=2026-12-14.11";
-import { summarise, fileGroup, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-14.11";
-import { HOST_LABEL } from "./hosts.js?v=2026-12-14.11";
+import { listRepoPaths } from "./template.js?v=2026-12-14.12";
+import { summarise, fileGroup, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-14.12";
+import { HOST_LABEL } from "./hosts.js?v=2026-12-14.12";
 
 // Descriptions are shown in the browser's language when a file has it.
 export const LANG = (navigator.language || "en").split("-")[0].toLowerCase();
@@ -41,13 +41,15 @@ export function relTime(iso) {
 
 // ---------- Prebuilt index ----------
 
-// data/index.json, rebuilt nightly by tools/build-index.mjs: every template and
-// archetype in the topic repositories (and data/extra-repos.txt) with its name,
+// The openEHR content index (https://github.com/ehrfixian/openehr-content-index), rebuilt nightly: every template and
+// archetype in the topic repositories (and its extra-repos.txt) with its name,
 // description, keywords, purpose and (templates) root class, so lists and the file
 // filter need no API calls. Each file is [path, name, description, keywords, purpose,
 // root class], trailing blanks dropped.
 let indexById;
-export const indexReady = fetch("data/index.json", { cache: "no-cache" })
+export const INDEX_URL = "https://ehrfixian.github.io/openehr-content-index/index.json";
+export const INDEX_REPO = "https://github.com/ehrfixian/openehr-content-index";
+export const indexReady = fetch(INDEX_URL, { cache: "no-cache" })
   .then((res) => (res.ok ? res.json() : undefined))
   .catch(() => undefined)
   .then((ix) => {

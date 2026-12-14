@@ -91,11 +91,11 @@ Codeberg) lists only that branch or folder. Added repositories go into the URL a
 
 ### The search index
 
-`data/index.json` holds every template and archetype in the topic repositories, plus those
-listed in [`data/extra-repos.txt`](data/extra-repos.txt), with each file's name, description,
-keywords and purpose. A [GitHub Action](.github/workflows/build-index.yml) rebuilds it every
-night with [`tools/build-index.mjs`](tools/build-index.mjs), re-reading only repositories
-whose latest commit changed, and commits it only when something changed.
+The search page loads the [openEHR content index](https://github.com/ehrfixian/openehr-content-index), a static file
+rebuilt every night in its own repository: every template and archetype in the topic
+repositories, plus those listed in its [`extra-repos.txt`](https://github.com/ehrfixian/openehr-content-index/blob/main/extra-repos.txt),
+with each file's name, description, keywords, purpose and (templates) root class. It is
+served at `https://ehrfixian.github.io/openehr-content-index/index.json`, so other tools can use it too.
 
 The search page uses it so that:
 
@@ -107,12 +107,10 @@ The search page uses it so that:
 - When a host's search fails, the repositories the index found are shown instead.
 
 Repositories added by link, or with other topics, that aren't in the index are listed live
-as before. To include a repository that doesn't carry the topics, add its link to
-`data/extra-repos.txt`. To build the index locally:
-
-```bash
-GITHUB_TOKEN=$(gh auth token) node --no-warnings tools/build-index.mjs
-```
+as before. To index a repository that doesn't carry the topics, add its link to
+`extra-repos.txt` in the index repository; a change to that list starts a build. The index
+reads files with this app's own modules (it checks this repository out), so a change to how
+the app reads a file reaches the index at its next build.
 
 Notes:
 
