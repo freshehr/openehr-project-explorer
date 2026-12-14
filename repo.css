@@ -1,0 +1,38 @@
+/* The repository view: the file list on the left, the selected file on the right. */
+main.rv {
+  max-width: none; padding: 0;
+  display: grid; grid-template-columns: minmax(260px, 380px) minmax(0, 1fr);
+  height: calc(100vh - 53px);
+}
+.repo-page footer { display: none; }
+
+.rv-list { overflow: auto; padding: 14px 16px 24px; border-right: 1px solid var(--line); background: var(--panel); }
+.rv-head .rv-title { font-size: 18px; margin: 0 0 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rv-head .rv-title .owner { font-weight: 450; color: var(--muted); }
+.rv-head .host { display: inline-flex; color: inherit; }
+.rv-head .repo-desc { margin: 4px 0; font-size: 14px; }
+.rv-head .files-note button.ghost { font-size: 12px; padding: 0 6px; }
+.files-note.err { color: #b42318; }
+
+.rv-list .files-list { max-height: none; overflow: visible; }
+.rv-list .files-list li { padding: 6px 8px; margin: 0 -8px; border-radius: 6px; cursor: pointer; }
+.rv-list .files-list li:hover { background: var(--faint); }
+.rv-list .files-list li.selected { background: var(--entry-c); box-shadow: inset 3px 0 0 var(--accent); }
+.rv-list .f-desc {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+.rv-file { display: flex; flex-direction: column; min-width: 0; }
+.rv-file-bar {
+  display: flex; gap: 12px; align-items: baseline; justify-content: space-between;
+  padding: 6px 16px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 13px;
+}
+.rv-file-bar[hidden] { display: none; }
+.rv-file iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
+.rv-placeholder { margin: 40px auto; color: var(--muted); max-width: 40ch; text-align: center; }
+
+@media (max-width: 760px) {
+  main.rv { display: block; height: auto; }
+  .rv-list { border-right: 0; border-bottom: 1px solid var(--line); max-height: 45vh; }
+  .rv-file iframe { height: 85vh; flex: none; }
+}
