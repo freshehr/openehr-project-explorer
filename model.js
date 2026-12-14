@@ -3,7 +3,7 @@
 // coded values, slots) plus the archetype's metadata.
 // No DOM here, so it runs in the browser and in Node alike.
 
-import { OPENEHR_TERMS } from "./openehr-terminology.js?v=2026-12-14.12";
+import { OPENEHR_TERMS } from "./openehr-terminology.js?v=2026-12-14.13";
 /** RM structures that add nesting but no clinical meaning: their items are lifted up. */
 const STRUCTURAL = new Set(["ITEM_TREE", "ITEM_LIST", "ITEM_SINGLE", "ITEM_TABLE", "HISTORY"]);
 
@@ -562,6 +562,66 @@ export function prepareAdl(text) {
       const rows = items.map((m) => `${ind}\t\t[{${isScale && !m[1].includes(".") ? `${m[1]}.0` : m[1]}}, {[${m[3]}]}]`).join(",\n");
       return `${ind}${isScale ? "DV_SCALE" : "DV_ORDINAL"} matches {\n${ind}\t[value, symbol] matches {\n${rows}\n${ind}\t}\n${ind}}\n`;
     });
+}
+
+// ---------- ADL 2 ----------
+
+const NAMESPACE_RE = /^[A-Za-z][\w-]*(\.[\w-]+)*$/;
+
+/**
+ * ADL 2 text with the artefact's namespace taken from its original_namespace.
+ * ADL 1.4 keeps it in description.other_details["original_namespace"]; ADL 2 has a
+ * namespace in the archetype id (`org.openehr::openEHR-EHR-…`) and an
+ * original_namespace attribute on the description. The other_details entry moves to
+ * that attribute and the id gains the namespace, unless it already has one.
+ */
+export function normaliseAdl2Namespace(text) {
+  let src = String(text ?? "");
+  const d = src.search(/^description[ \t]*$/m);
+  if (d < 0) return { text: src };
+  const body = src.indexOf("\n", d) + 1;
+  const next = src.slice(body).search(/^[a-z_]+[ \t]*$/m);
+  const end = next < 0 ? src.length : body + next;
+  let desc = src.slice(d, end);
+  const entry = /^[ \t]*\["original_namespace"\][ \t]*=[ \t]*<"([^"]*)">[ \t]*\n/m;
+  const attr = /^[ \t]+original_namespace[ \t]*=[ \t]*<"([^"]*)">/m;
+  const ns = (attr.exec(desc)?.[1] ?? entry.exec(desc)?.[1] ?? "").trim();
+  if (!NAMESPACE_RE.test(ns)) return { text: src };
+  if (entry.test(desc)) {
+    desc = desc.replace(entry, "");
+    // An other_details left empty goes too.
+    desc = desc.replace(/^([ \t]*)other_details[ \t]*=[ \t]*<[ \t]*\n\1>[ \t]*\n/m, "");
+  }
+  if (!attr.test(desc)) {
+    const ind = /^([ \t]+)\S/m.exec(desc.slice(desc.indexOf("\n") + 1))?.[1] ?? "\t";
+    const line = `${ind}original_namespace = <"${ns}">\n`;
+    // After original_author, where ADL 2 puts it.
+    const oa = new RegExp(`^${ind}original_author[ \\t]*=[ \\t]*<[\\s\\S]*?^${ind}>[ \\t]*\\n`, "m").exec(desc);
+    const at = oa ? oa.index + oa[0].length : desc.indexOf("\n") + 1;
+    desc = desc.slice(0, at) + line + desc.slice(at);
+  }
+  src = src.slice(0, d) + desc + src.slice(end);
+  src = src.replace(/^((?:archetype|template|template_overlay|operational_template)\b[^\n]*\n[ \t]*)(?![\w.-]+::)(?=[A-Za-z][\w-]*-[\w]+-[\w]+\.)/m, `$1${ns}::`);
+  return { text: src, namespace: ns };
+}
+
+/**
+ * An archetype as ADL 2: ehrtslib's conversion of ADL 1.4 (the text itself when it is
+ * ADL 2 already), with the namespace normalised. `lib` is the ehrtslib parser bundle.
+ */
+export function toAdl2(lib, text) {
+  const prepared = prepareAdl(text);
+  const r = lib.parseAdl(prepared);
+  const adl2 = r?.adl2Source ?? prepared;
+  const n = normaliseAdl2Namespace(adl2);
+  return {
+    text: n.text,
+    namespace: n.namespace,
+    id: adlArchetypeId(n.text.replace(/^([^\n]*\n[ \t]*)[\w.-]+::/m, "$1")),
+    converted: !!r?.convertedFrom14,
+    warnings: r?.conversionWarnings ?? [],
+    errors: r?.archetype ? [] : (r?.errors ?? []),
+  };
 }
 
 // ---------- Comments ----------

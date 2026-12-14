@@ -1,10 +1,10 @@
 import * as lib from "./vendor/ehrtslib-0.21.0-parser.min.js";
-import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, splitTerm } from "./model.js?v=2026-12-14.12";
-import { templateKind } from "./template.js?v=2026-12-14.12";
-import { hostIcon } from "./hosts.js?v=2026-12-14.12";
-import { rmLozenge } from "./summary.js?v=2026-12-14.12";
-import { linkKey } from "./repos.js?v=2026-12-14.12";
-import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-14.12";
+import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, splitTerm, toAdl2 } from "./model.js?v=2026-12-14.13";
+import { templateKind } from "./template.js?v=2026-12-14.13";
+import { hostIcon } from "./hosts.js?v=2026-12-14.13";
+import { rmLozenge } from "./summary.js?v=2026-12-14.13";
+import { linkKey } from "./repos.js?v=2026-12-14.13";
+import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-14.13";
 
 const MARKMAP_URL = "https://cdn.jsdelivr.net/npm/markmap-view@0.18.13/+esm";
 // The full ehrtslib bundle (template flattening, Web Template) is only loaded for templates.
@@ -40,7 +40,7 @@ async function openDocument(text, src, localFiles = []) {
   try {
     if (kind) {
       showStatus("Loading template tools…");
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.12")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.13")]);
       doc = await T.loadTemplate(core, { src, text, localFiles, onProgress: (m) => showStatus(esc(m)) });
     } else {
       doc = archetypeDoc(text);
@@ -59,7 +59,10 @@ async function openDocument(text, src, localFiles = []) {
     ? doc.files.filter((f) => f.text != null).map((f) => ({ name: f.name, text: f.text, url: f.url, label: f.source === "root" ? "template" : f.repoLabel }))
     : [{ name, text, url: src.viewUrl }];
   state.sourceIndex = 0;
+  state.adl2 = null;
+  state.adl2Index = 0;
   state.sourceDirty = true;
+  $("#adl2-tab").hidden = !(doc.kind === "archetype" || state.sources.some((f) => /\.adls?$/i.test(f.name)));
   render();
 }
 
@@ -566,12 +569,12 @@ async function downloadFileSet() {
       set = { files: doc.files, unresolved: doc.unresolved ?? [] };
     }
     if (!set) {
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.12")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.13")]);
       set = await T.collectFileSet(core, { src, text: state.rootText, localFiles: state.localFiles ?? [], onProgress: (m) => (btn.textContent = m) });
     }
     state.fileSet = set;
     btn.textContent = "Zipping…";
-    const { makeZip } = await import("./zip.js?v=2026-12-14.12");
+    const { makeZip } = await import("./zip.js?v=2026-12-14.13");
     const used = new Set();
     const entries = set.files.map((f) => {
       const folder = /\.adls?$/i.test(f.name) ? "archetypes" : "templates";
@@ -608,27 +611,64 @@ async function downloadFileSet() {
 
 // ---------- Source ----------
 
-/** The original file, highlighted, with a picker when a template brought in other files. */
+/**
+ * The files as ADL 2: an archetype converted by ehrtslib, or each archetype a
+ * template uses, with its original_namespace as its namespace. Built when the
+ * ADL2 tab is first opened. (ehrtslib 0.21's OPT2 writer still writes ADL 1.4
+ * headers, so the template itself is not shown.)
+ */
+function adl2Files() {
+  if (state.adl2) return state.adl2;
+  const out = [];
+  const doc = state.doc;
+  const archetypes = doc?.kind === "archetype" ? (state.sources ?? []).slice(0, 1) : (state.sources ?? []).filter((f) => /\.adls?$/i.test(f.name));
+  for (const f of archetypes) {
+    try {
+      const c = toAdl2(lib, f.text);
+      const notes = [
+        c.converted ? "Converted from ADL 1.4 by ehrtslib." : "Already ADL 2.",
+        c.namespace ? `Namespace ${c.namespace}, from original_namespace.` : "No original_namespace, so no namespace.",
+        ...c.warnings,
+        ...c.errors.map((e) => `Error: ${typeof e === "string" ? e : e.message ?? JSON.stringify(e)}`),
+      ];
+      out.push({ name: `${c.id ?? f.name.replace(/\.adls?$/i, "")}.adls`, label: f.label, text: c.text, notes });
+    } catch (e) {
+      out.push({ name: f.name, label: f.label, text: "", notes: [`Could not convert: ${e.message}`] });
+    }
+  }
+  return (state.adl2 = out);
+}
+
+/** The files shown by the current tab: the originals (Source) or their ADL 2 (ADL2). */
+const shownFiles = () => (state.view === "adl2" ? adl2Files() : state.sources ?? []);
+const shownIndex = () => (state.view === "adl2" ? state.adl2Index : state.sourceIndex) ?? 0;
+
+/** The original file, or its ADL 2, highlighted, with a picker when a template brought in other files. */
 function renderSource() {
-  const files = state.sources ?? [];
-  const f = files[state.sourceIndex] ?? files[0];
+  const files = shownFiles();
+  const idx = shownIndex();
+  const f = files[idx] ?? files[0];
   const sel = $("#src-file");
-  sel.innerHTML = files.map((x, i) => `<option value="${i}"${i === state.sourceIndex ? " selected" : ""}>${esc(x.name)}${x.label ? ` (${esc(x.label)})` : ""}</option>`).join("");
+  sel.innerHTML = files.map((x, i) => `<option value="${i}"${i === idx ? " selected" : ""}>${esc(x.name)}${x.label ? ` (${esc(x.label)})` : ""}</option>`).join("");
   $("#src-file-box").hidden = files.length < 2;
   const link = $("#src-open");
   link.hidden = !f?.url;
   if (f?.url) link.href = f.url;
-  if (!f) { $("#source").innerHTML = ""; return; }
+  if (!f) { $("#source").innerHTML = state.view === "adl2" ? `<p class="muted src-note">No archetypes to show as ADL 2.</p>` : ""; return; }
   const lang = languageOf(f.name, f.text);
   const big = f.text.length > HIGHLIGHT_LIMIT;
-  $("#source").innerHTML = (big ? `<p class="muted src-note">This file is large, so it is shown without colours.</p>` : "") +
+  const notes = f.notes?.length
+    ? `<details class="src-notes"><summary>${esc(f.notes[0])}${f.notes.length > 1 ? ` ${esc(f.notes[1])}` : ""}${f.notes.length > 2 ? ` <span class="muted">(${f.notes.length - 2} conversion note${f.notes.length === 3 ? "" : "s"})</span>` : ""}</summary><ul>${f.notes.slice(2).map((n) => `<li>${esc(n)}</li>`).join("")}</ul></details>`
+    : "";
+  $("#source").innerHTML = notes + (big ? `<p class="muted src-note">This file is large, so it is shown without colours.</p>` : "") +
     `<pre class="code lang-${lang}"><code>${highlight(f.text, lang)}</code></pre>`;
   state.sourceDirty = false;
+  state.sourceShown = state.view;
 }
 
 // ---------- View switching & URL ----------
 
-const VIEWS = ["tree", "mindmap", "source"];
+const VIEWS = ["tree", "mindmap", "source", "adl2"];
 
 function setView(view) {
   state.view = VIEWS.includes(view) ? view : "tree";
@@ -637,10 +677,12 @@ function setView(view) {
   $("#mindmap").hidden = state.view !== "mindmap";
   $(".tree-tools").hidden = state.view !== "tree";
   $(".mm-tools").hidden = state.view !== "mindmap";
-  $("#source").hidden = state.view !== "source";
-  $(".src-tools").hidden = state.view !== "source";
-  $(".toolbar").classList.toggle("is-source", state.view === "source");
-  if (state.view === "source" && state.sourceDirty) renderSource();
+  if (state.view === "adl2" && $("#adl2-tab").hidden) state.view = "source";
+  const isSource = state.view === "source" || state.view === "adl2";
+  $("#source").hidden = !isSource;
+  $(".src-tools").hidden = !isSource;
+  $(".toolbar").classList.toggle("is-source", isSource);
+  if (isSource && (state.sourceDirty || state.sourceShown !== state.view)) renderSource();
   if (state.view === "mindmap" && (state.mmDirty || !state.mm)) renderMindmap();
   else if (state.view === "mindmap") fitSoon();
   updateLocation();
@@ -750,15 +792,27 @@ $("#mm-copy").addEventListener("click", async (e) => {
 });
 wireTooltip();
 $("#download-set").addEventListener("click", downloadFileSet);
-$("#src-file").addEventListener("change", (e) => { state.sourceIndex = Number(e.target.value); renderSource(); });
+$("#src-file").addEventListener("change", (e) => {
+  state[state.view === "adl2" ? "adl2Index" : "sourceIndex"] = Number(e.target.value);
+  renderSource();
+});
 $("#src-wrap").addEventListener("change", (e) => $("#source").classList.toggle("wrap", e.target.checked));
 $("#src-copy").addEventListener("click", async (e) => {
-  const f = state.sources?.[state.sourceIndex];
+  const f = shownFiles()[shownIndex()];
   if (!f) return;
   const b = e.currentTarget;
   try { await navigator.clipboard.writeText(f.text); b.textContent = "Copied"; }
   catch { b.textContent = "Copy failed"; }
   setTimeout(() => (b.textContent = "Copy"), 1200);
+});
+$("#src-download").addEventListener("click", () => {
+  const f = shownFiles()[shownIndex()];
+  if (!f) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([f.text], { type: "text/plain;charset=utf-8" }));
+  a.download = f.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 
 // Initial load from the query string.

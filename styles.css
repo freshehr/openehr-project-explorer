@@ -379,6 +379,10 @@ a.bind:hover { text-decoration: underline; }
   .source pre.code .ln::before { color: #5f6873; }
 }
 /* Language and Technical don't change the Source view. */
+.tabs [hidden] { display: none; }
+.src-notes { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.src-notes summary { cursor: pointer; }
+.src-notes ul { margin: 4px 0 0; padding-left: 20px; }
 .toolbar.is-source > .lang, .toolbar.is-source > label:has(#show-paths), .toolbar.is-source > label:has(#show-groups), .toolbar.is-source > #path-style-box { display: none; }
 
 /* Download the file set: a small button beside the source link. */
