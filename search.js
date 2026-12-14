@@ -3,10 +3,10 @@
 // lists the templates and archetypes in each one, with the root node's
 // description and a link to view them in the viewer. Runs in the browser.
 
-import { listRepoPaths, viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-14.1";
-import { summarise, fileGroup, fileFormat, rmTypeOf } from "./summary.js?v=2026-12-14.1";
-import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-14.1";
-import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-14.1";
+import { listRepoPaths, viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-14.6";
+import { summarise, fileGroup, fileFormat, rmTypeOf } from "./summary.js?v=2026-12-14.6";
+import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-14.6";
+import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-14.6";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -219,13 +219,13 @@ function render() {
   const wasOpen = new Set([...$("results").querySelectorAll(".repo")].filter((a) => a.querySelector("details[data-files]")?.open).map((a) => a.dataset.id));
   $("results").innerHTML = [...state.added, ...list].map((r) => `<article class="repo${r.added ? " added" : ""}" data-id="${esc(repoId(r))}">
       <div class="repo-top">
-        <a class="repo-name" href="${esc(r.url)}" target="_blank" rel="noopener"><span class="owner">${esc(r.owner)} /</span> ${esc(r.repo)}</a>
-        <span class="host">${hostIcon(r.host, 18)}</span>
+        <button type="button" class="repo-name" data-toggle-files aria-expanded="${wasOpen.has(repoId(r))}" title="Show the templates and archetypes"><span class="owner">${esc(r.owner)} /</span> ${esc(r.repo)}</button>
+        <a class="host" href="${esc(r.url)}" target="_blank" rel="noopener" title="Open on ${esc(HOST_LABEL[r.host])}" aria-label="Open ${esc(r.owner)}/${esc(r.repo)} on ${esc(HOST_LABEL[r.host])}">${hostIcon(r.host, 18)}</a>
         ${r.added ? `<span class="chip added">added by link</span>` : ""}
         ${r.listed === "extra" ? `<span class="chip" title="Listed in the explorer's data/extra-repos.txt, without the topics">listed</span>` : ""}
         ${r.archived ? `<span class="chip">archived</span>` : ""}
-        <span class="repo-meta"><a href="${esc(r.readme ?? `${r.url}#readme`)}" target="_blank" rel="noopener">README</a>${r.stars != null ? ` · ★ ${r.stars}` : ""}${r.updated ? ` · updated ${esc(relTime(r.updated))}` : ""}${r.added ? ` · <button type="button" class="ghost" data-remove="${esc(repoId(r))}" title="Remove from this list">Remove</button>` : ""}</span>
       </div>
+      <span class="repo-meta"><a href="${esc(r.readme ?? `${r.url}#readme`)}" target="_blank" rel="noopener">README</a>${r.stars != null ? ` · ★ ${r.stars}` : ""}${r.updated ? ` · updated ${esc(relTime(r.updated))}` : ""}${r.added ? ` · <button type="button" class="ghost" data-remove="${esc(repoId(r))}" title="Remove from this list">Remove</button>` : ""}</span>
       ${r.description.trim()
         ? `<p class="repo-desc">${esc(r.description)}</p>`
         : `<p class="repo-desc missing">No description on ${HOST_LABEL[r.host]}.</p>`}
@@ -233,7 +233,10 @@ function render() {
       <details data-files${wasOpen.has(repoId(r)) ? " open" : ""}><summary>Templates and archetypes</summary><div class="files-body"><p class="files-note">Listing…</p></div></details>
     </article>`).join("") + none;
   for (const el of $("results").querySelectorAll("details[data-files]")) {
-    el.addEventListener("toggle", () => { if (el.open) showFiles(el); });
+    el.addEventListener("toggle", () => {
+      el.closest(".repo").querySelector("[data-toggle-files]")?.setAttribute("aria-expanded", String(el.open));
+      if (el.open) showFiles(el);
+    });
     if (el.open) showFiles(el);
   }
   if ($("file-filter").value.trim()) filterAllFiles();
@@ -502,6 +505,12 @@ function init() {
       details.dataset.live = "1";
       delete details.dataset.loaded;
       showFiles(details);
+      return;
+    }
+    const name = e.target.closest("[data-toggle-files]");
+    if (name) {
+      const details = name.closest(".repo").querySelector("details[data-files]");
+      details.open = !details.open;
       return;
     }
     const rm = e.target.closest("[data-remove]");

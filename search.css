@@ -23,17 +23,23 @@ main { width: 100%; max-width: 980px; margin: 0 auto; padding: 20px; }
 .results .none { color: var(--muted); padding: 20px 0; }
 .repo {
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline;
 }
+.repo > details { grid-column: 1 / -1; }
 .repo-top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.repo-name { font-weight: 650; font-size: 16px; text-decoration: none; }
+.repo-name {
+  font: inherit; font-weight: 650; font-size: 16px; color: var(--accent); text-align: left;
+  background: none; border: 0; padding: 0; cursor: pointer;
+}
+.repo-name:hover { text-decoration: underline; }
 .repo-name .owner { font-weight: 450; color: var(--muted); }
-.host { display: inline-flex; align-items: center; }
+.host { display: inline-flex; align-items: center; color: inherit; }
 #source-status span:not(.err), .topic-host { display: inline-flex; align-items: center; gap: 4px; }
 .topic-host + .topic-host { margin-left: 14px; }
-.repo-meta { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.repo-meta { justify-self: end; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .repo-desc { margin: 4px 0 6px; }
 .repo-desc.missing { color: var(--muted); font-style: italic; font-size: 13px; }
-.topics { display: flex; flex-wrap: wrap; gap: 4px; }
+.topics { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; align-self: start; max-width: 360px; margin-top: 6px; }
 .topics button {
   font-size: 12px; padding: 0 8px; border-radius: 10px; border: 0;
   background: var(--coded-c); color: var(--coded-i);
@@ -70,7 +76,8 @@ main { width: 100%; max-width: 980px; margin: 0 auto; padding: 20px; }
   .load { flex-wrap: wrap; }
   .load input[type=search] { flex-basis: 100%; }
   main { padding: 16px; }
-  .repo-meta { margin-left: 0; width: 100%; }
+  .repo { grid-template-columns: minmax(0, 1fr); }
+  .repo-meta, .topics { justify-self: start; justify-content: flex-start; max-width: none; }
 }
 
 /* Repositories added by link */
