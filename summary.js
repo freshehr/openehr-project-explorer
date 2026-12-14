@@ -21,16 +21,8 @@ export function rmTypeOf(path) {
   return /openEHR-[A-Z]+-([A-Z_]+)\./.exec(path.split("/").pop())?.[1];
 }
 
-const ENTRY_RM = /^(OBSERVATION|EVALUATION|INSTRUCTION|ACTION|ADMIN_ENTRY|GENERIC_ENTRY)$/;
-/** Colour family of a reference model class's lozenge. */
-export const rmFamily = (t) =>
-  t === "COMPOSITION" ? "composition" : t === "SECTION" ? "section" : t === "CLUSTER" ? "cluster" :
-  ENTRY_RM.test(t ?? "") ? "entry" : "structure";
-/** OBSERVATION → Observation, ADMIN_ENTRY → Admin entry. */
-export const rmLabel = (t) => (t ?? "").toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
-const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-/** A class's lozenge: SECTION → a coloured "Section". */
-export const rmLozenge = (t) => t ? `<span class="dt" data-family="${rmFamily(t)}" title="${escHtml(t)}">${escHtml(rmLabel(t))}</span>` : "";
+// Class families, labels and lozenges come from the elements shared with Noust (no DOM).
+export { rmFamily, rmLabel, lozengeHtml as rmLozenge } from "./vendor/openehr-elements-0.1.0/rm.js";
 
 /**
  * { name, description, language, rmType } for the file, in `preferred` language when the

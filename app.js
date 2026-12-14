@@ -1,10 +1,10 @@
 import * as lib from "./vendor/ehrtslib-0.21.0-parser.min.js";
-import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, splitTerm, toAdl2 } from "./model.js?v=2026-12-14.13";
-import { templateKind } from "./template.js?v=2026-12-14.13";
-import { hostIcon } from "./hosts.js?v=2026-12-14.13";
-import { rmLozenge } from "./summary.js?v=2026-12-14.13";
-import { linkKey } from "./repos.js?v=2026-12-14.13";
-import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-14.13";
+import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, toAdl2 } from "./model.js?v=2026-12-14.14";
+import { templateKind } from "./template.js?v=2026-12-14.14";
+import { hostIcon } from "./hosts.js?v=2026-12-14.14";
+import { lozengeHtml as rmLozenge } from "./vendor/openehr-elements-0.1.0/index.js";
+import { linkKey } from "./repos.js?v=2026-12-14.14";
+import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-14.14";
 
 const MARKMAP_URL = "https://cdn.jsdelivr.net/npm/markmap-view@0.18.13/+esm";
 // The full ehrtslib bundle (template flattening, Web Template) is only loaded for templates.
@@ -40,7 +40,7 @@ async function openDocument(text, src, localFiles = []) {
   try {
     if (kind) {
       showStatus("Loading template tools…");
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.13")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.14")]);
       doc = await T.loadTemplate(core, { src, text, localFiles, onProgress: (m) => showStatus(esc(m)) });
     } else {
       doc = archetypeDoc(text);
@@ -226,97 +226,16 @@ function renderWarnings(items) {
 }
 
 // ---------- Tree ----------
+// The tree itself is <oe-template-tree>, shared with Noust (vendor/openehr-elements-*).
+// The helpers here draw the page header: the root's bindings, comment and annotations.
 
-const DT_FAMILY = (t) =>
-  /CODED|ORDINAL|SCALE|CODE_PHRASE|BOOLEAN/.test(t) ? "coded" :
-  /QUANTITY|COUNT|PROPORTION|DURATION/.test(t) ? "quantity" :
-  /DATE|TIME/.test(t) ? "time" :
-  /TEXT|PARSABLE/.test(t) ? "text" :
-  /IDENTIFIER|URI/.test(t) ? "identifier" :
-  /MULTIMEDIA/.test(t) ? "media" : "other";
-
-/** The code shown before a coded value's text when Technical is on: at0004, 433, SNOMED-CT::123 … */
-const codeOf = (c) => String(c.code).replace(/^local::/, "");
-
-const dtLabel = (t) => t.replace(/^DV_/, "").replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
-
-// Laid out like wt2xt's AsciiDoc/HTML output: each entry-level archetype is a section
-// (heading, archetype id, description) followed by a Data item | Description | Allowed
-// values table; clusters and RM attribute groups are full-width heading rows in that table.
-
-const SECTION_RM = /^(COMPOSITION|SECTION|OBSERVATION|EVALUATION|INSTRUCTION|ACTION|ADMIN_ENTRY|GENERIC_ENTRY)$/;
 const rmOf = (n) => n.rmType ?? /^openEHR-EHR-([A-Z_]+)\./.exec(n.archetypeId ?? "")?.[1] ?? "";
-const isSection = (n) => (!!n.archetypeId && SECTION_RM.test(rmOf(n))) ||
-  (!!n.slotGroup && (n.children ?? []).some((c) => !!c.archetypeId && SECTION_RM.test(rmOf(c))));
-
-/** A slot heading's lozenge: the slot, and how many archetypes fill it. */
-const slotLozenge = (n) => `<span class="dt" data-family="slot" title="Slot ${esc(n.nodeId ?? "")} · allows ${esc((n.slotGroup?.includes ?? []).join(", "))}">Slot · ${n.slotGroup.count} alternatives</span>`;
-// "*" is Ocean Template Designer's placeholder; "@ internal @" marks archetype-internal nodes.
-const usefulDesc = (n) => n.description && !/^(\*|@ internal @)$/.test(n.description.trim()) && n.description !== n.label ? n.description : "";
-
-const flags = (n) => [
-  n.missing ? `<span class="flag missing">not found</span>` : "",
-  n.hidden ? `<span class="flag">hidden on form</span>` : "",
-].join("");
 
 function renderTree(tree) {
-  const host = $("#tree");
-  host.innerHTML = "";
-  renderSection(host, tree, 2, true);
+  const el = $("#tree");
+  el.pathStyle = state.pathStyle;
+  el.tree = tree;
 }
-
-function renderSection(parent, n, level, isRoot = false) {
-  let body = parent;
-  if (!isRoot) {
-    const det = document.createElement("details");
-    det.className = "section";
-    det.open = true;
-    const h = Math.min(level, 6);
-    det.innerHTML = `<summary><h${h} class="sec-title"><span class="name">${esc(n.label)}</span>` +
-      `${n.occurrences ? ` <span class="occ">[${esc(n.occurrences)}]</span>` : ""}${n.slotGroup ? ` ${slotLozenge(n)}` : ""}${flags(n)}</h${h}></summary>` +
-      `${n.slotGroup ? "" : `<p class="sec-id">${rmLozenge(rmOf(n))} <code><em>${esc(n.archetypeId)}</em></code>`}` +
-      `${n.renamedFrom ? ` <span class="muted">archetype name: ${esc(n.renamedFrom)}</span>` : ""}${n.slotGroup ? "" : "</p>"}` +
-      `${bindingsHtml(n.bindings)}` +
-      `${usefulDesc(n) ? `<p class="sec-desc">${esc(usefulDesc(n))}</p>` : ""}${n.comment ? `<div class="sec-desc">${commentHtml(n)}</div>` : ""}` +
-      `${pathHtml(n, "p")}`;
-    parent.appendChild(det);
-    body = det;
-  }
-  let tbody = null;
-  const rows = () => {
-    if (!tbody) {
-      const wrap = document.createElement("div");
-      wrap.className = "table-wrap";
-      wrap.innerHTML = `<table class="items"><colgroup><col class="c-item"><col class="c-desc"><col class="c-vals"></colgroup>` +
-        `<thead><tr><th>Data item</th><th class="c-desc">Description</th><th>Allowed values</th></tr></thead><tbody></tbody></table>`;
-      body.appendChild(wrap);
-      tbody = wrap.querySelector("tbody");
-    }
-    return tbody;
-  };
-  const walk = (c, depth) => {
-    if (isSection(c)) { tbody = null; renderSection(body, c, level + 1); return; }
-    if (c.children?.length) {
-      rows().appendChild(headerRow(c, depth));
-      for (const x of c.children) walk(x, depth + 1);
-    } else {
-      rows().appendChild(dataRow(c, depth));
-    }
-  };
-  for (const c of n.children ?? []) walk(c, 0);
-}
-
-/** The path shown for a node: AQL, or the web template (FLAT) path. */
-const pathOf = (n) => (state.pathStyle === "wt" ? n.wtPath ?? n.path : n.path);
-
-/** Long code lists show this many values until "Show all" is clicked. */
-const CODES_SHOWN = 7;
-
-/** A node's path with a copy button. */
-const pathHtml = (n, tag = "div") => {
-  const p = pathOf(n);
-  return p ? `<${tag} class="path"><code>${esc(p)}</code><button type="button" class="copy-path" title="Copy path" aria-label="Copy path">⧉</button></${tag}>` : "";
-};
 
 /** A node's annotations (key: value), as a labelled list. */
 const annotationsHtml = (ann) =>
@@ -335,129 +254,10 @@ const bindingsHtml = (list, cls = "bindings") =>
       : `<span class="bind" title="${esc(b.title)}">${esc(b.label)}</span>`).join("")}</div>`
     : "";
 
-/** Short marker for a terminology: SCT for SNOMED CT, otherwise its name. */
-const termAbbr = (t) => (/^SNOMED/i.test(t) ? "SCT" : t || "code");
-
-/**
- * A coded value's bindings: a small marker naming the terminology, which shows the
- * linked codes when clicked (they are hidden until then).
- */
-const valueBindingsHtml = (list) => {
-  if (!list?.length) return "";
-  const abbr = [...new Set(list.map((b) => termAbbr(b.terminology)))].join(" · ");
-  return `<span class="vbind"><button type="button" class="vbind-btn" aria-expanded="false" title="Show the binding: ${esc(list.map((b) => b.label).join(", "))}">${esc(abbr)}</button>` +
-    `${bindingsHtml(list, "bindings inline vbind-list")}</span>`;
-};
-
 /** How many bindings a tree has, on nodes and on coded values. */
 const countBindings = (n) => (n.bindings?.length ?? 0) +
   (n.dataTypes ?? []).reduce((a, d) => a + (d.codes ?? []).reduce((b, c) => b + (c.bindings?.length ?? 0), 0), 0) +
   (n.children ?? []).reduce((a, c) => a + countBindings(c), 0);
-
-/** A value that may be a term (`openehr::125::Pressure`): its code shows only with Technical. */
-const termHtml = (x) => {
-  const { code, text } = splitTerm(x);
-  return `${code ? `<span class="ccode">${esc(code)}</span>` : ""}${esc(text)}`;
-};
-
-/** One allowed-values detail: a labelled list ("Valid units:" + items) or a plain note. */
-const detailHtml = (d) =>
-  typeof d === "string"
-    ? `<p class="vnote">${esc(d)}</p>`
-    : d.items.length === 1 && d.items[0].length < 40
-      ? `<p class="vgroup"><span class="vlabel">${esc(d.label)}:</span> ${termHtml(d.items[0])}</p>`
-      : `<p class="vgroup"><span class="vlabel">${esc(d.label)}:</span></p><ul class="vlist">${d.items.map((x) => `<li>${termHtml(x)}</li>`).join("")}</ul>`;
-
-const indent = (depth) => `style="padding-left:${10 + depth * 16}px"`;
-
-
-function headerRow(n, depth) {
-  const tr = document.createElement("tr");
-  tr.className = `hrow${n.group ? " grp" : ""}${n.slotGroup ? " slotgrp" : ""}${n.hidden ? " is-hidden" : ""}`;
-  tr.dataset.depth = depth;
-  tr.innerHTML = `<td colspan="3" ${indent(depth)}><span class="twisty"></span><span class="name">${esc(n.label)}</span>` +
-    `${n.occurrences && !n.group ? ` <span class="occ">[${esc(n.occurrences)}]</span>` : ""}` +
-    `${n.slotGroup ? ` ${slotLozenge(n)}` : !n.group && rmOf(n) ? ` ${rmLozenge(rmOf(n))}` : ""}` +
-    `${n.archetypeId ? ` <span class="arch">${esc(n.archetypeId)}</span>` : ""}${flags(n)}` +
-    `${bindingsHtml(n.bindings)}` +
-    `${!n.group && usefulDesc(n) ? `<div class="hdesc">${esc(usefulDesc(n))}</div>` : ""}` +
-    `${!n.group && n.comment ? `<div class="hdesc">${commentHtml(n)}</div>` : ""}` +
-    `${!n.group ? pathHtml(n) : ""}</td>`;
-  return tr;
-}
-
-function dataRow(n, depth) {
-  const tr = document.createElement("tr");
-  tr.className = `drow${n.hidden ? " is-hidden" : ""}${n.missing ? " is-missing" : ""}${n.context ? " is-context" : ""}`;
-  tr.dataset.depth = depth;
-
-  const item = [
-    `<span class="name">${esc(n.label)}</span>${n.occurrences ? ` <span class="occ">${esc(n.occurrences)}</span>` : ""}`,
-    `<div class="types">${(n.dataTypes ?? []).map((d) => `<span class="dt" data-family="${DT_FAMILY(d.type)}" title="${esc(d.type)}">${esc(dtLabel(d.type))}</span>`).join("")}` +
-      `${n.slot ? `<span class="dt" data-family="slot">Slot · ${esc((n.rmType ?? "").toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()))}</span>` : ""}` +
-      `${n.ism ? `<span class="dt" data-family="time" title="ISM state">${esc(n.ism.state ?? "?")}${n.ism.transition ? ` · ${esc(n.ism.transition)}` : ""}</span>` : ""}` +
-      `${!n.dataTypes?.length && !n.slot && !n.ism && n.rmType ? rmLozenge(n.rmType) : ""}` +
-      `${n.archetypeId ? `<span class="arch">${esc(n.archetypeId)}</span>` : ""}${flags(n)}</div>`,
-    bindingsHtml(n.bindings),
-    pathHtml(n),
-  ].join("");
-
-  const desc = [];
-  if (usefulDesc(n)) desc.push(`<p>${esc(usefulDesc(n))}</p>`);
-  if (n.comment) desc.push(commentHtml(n));
-  if (n.renamedFrom) desc.push(`<p class="muted">Archetype name: ${esc(n.renamedFrom)}</p>`);
-
-  const vals = [];
-  for (const d of n.dataTypes ?? []) {
-    if (n.dataTypes.length > 1 && (d.codes.length || d.details.length)) vals.push(`<p class="vtype">${esc(dtLabel(d.type))}</p>`);
-    if (d.codes.length) {
-      const long = d.codes.length > CODES_SHOWN;
-      vals.push(`<ul class="codes${long ? " clipped" : ""}">${d.codes.map((c, i) => {
-        const cd = c.description && c.description !== c.text ? c.description : "";
-        return `<li${cd ? ` title="${esc(cd)}"` : ""}${i >= CODES_SHOWN ? ' class="extra"' : ""}>${c.value !== undefined ? `<span class="ord">[${esc(c.value)}]</span> ` : ""}` +
-          `${c.code ? `<span class="ccode">${esc(codeOf(c))}::</span>` : ""}${esc(c.text)}${valueBindingsHtml(c.bindings)}</li>`;
-      }).join("")}${long ? `<li class="more">… ${d.codes.length - CODES_SHOWN} more</li>` : ""}</ul>` +
-        (long ? `<button type="button" class="show-all" data-n="${d.codes.length}">Show all ${d.codes.length}</button>` : ""));
-    }
-    if (d.details.length) vals.push(d.details.map(detailHtml).join(""));
-  }
-  if (n.annotations && Object.keys(n.annotations).length) vals.push(annotationsHtml(n.annotations));
-  if (n.slot) {
-    const inc = n.slot.includes.length ? n.slot.includes : ["any"];
-    vals.push(`<p class="vgroup"><span class="vlabel">Allowed archetypes:</span></p><ul class="vlist slots">${inc.map((i) => `<li><code>${esc(i)}</code></li>`).join("")}</ul>`);
-    if (n.slot.excludes.length) vals.push(`<p class="vgroup"><span class="vlabel">Excluded archetypes:</span></p><ul class="vlist slots">${n.slot.excludes.map((i) => `<li><code>${esc(i)}</code></li>`).join("")}</ul>`);
-  }
-
-  tr.innerHTML = `<td class="c-item" ${indent(depth)}>${item}</td><td class="c-desc">${desc.join("")}</td><td class="c-vals">${vals.join("")}</td>`;
-  return tr;
-}
-
-/** Fold or unfold the rows under a heading row (deeper rows up to the next row at its depth). */
-function setRowOpen(hrow, open) {
-  hrow.classList.toggle("closed", !open);
-  const d = +hrow.dataset.depth;
-  let r = hrow.nextElementSibling;
-  const closedAbove = [];
-  while (r && +r.dataset.depth > d) {
-    const rd = +r.dataset.depth;
-    while (closedAbove.length && closedAbove.at(-1) >= rd) closedAbove.pop();
-    r.hidden = !open || closedAbove.length > 0;
-    if (r.classList.contains("hrow") && r.classList.contains("closed")) closedAbove.push(rd);
-    r = r.nextElementSibling;
-  }
-}
-
-$("#tree").addEventListener("click", (e) => {
-  const vb = e.target.closest?.(".vbind-btn");
-  if (vb) {
-    const open = vb.parentElement.classList.toggle("open");
-    vb.setAttribute("aria-expanded", String(open));
-    return;
-  }
-  const hrow = e.target.closest?.("tr.hrow");
-  if (!hrow || e.target.closest("a, .copy-path, .show-all")) return;
-  setRowOpen(hrow, hrow.classList.contains("closed"));
-});
 
 // ---------- Mind map ----------
 
@@ -569,12 +369,12 @@ async function downloadFileSet() {
       set = { files: doc.files, unresolved: doc.unresolved ?? [] };
     }
     if (!set) {
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.13")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.14")]);
       set = await T.collectFileSet(core, { src, text: state.rootText, localFiles: state.localFiles ?? [], onProgress: (m) => (btn.textContent = m) });
     }
     state.fileSet = set;
     btn.textContent = "Zipping…";
-    const { makeZip } = await import("./zip.js?v=2026-12-14.13");
+    const { makeZip } = await import("./zip.js?v=2026-12-14.14");
     const used = new Set();
     const entries = set.files.map((f) => {
       const folder = /\.adls?$/i.test(f.name) ? "archetypes" : "templates";
@@ -737,52 +537,25 @@ for (const a of document.querySelectorAll("[data-example]")) {
 }
 for (const b of document.querySelectorAll("[role=tab]")) b.addEventListener("click", () => setView(b.dataset.view));
 $("#lang").addEventListener("change", (e) => { state.language = e.target.value; render(); });
-$("#show-desc").addEventListener("change", (e) => $("#tree").classList.toggle("no-desc", !e.target.checked));
-$("#show-bindings").addEventListener("change", (e) => { $("#result").classList.toggle("no-bindings", !e.target.checked); updateLocation(); });
+$("#show-desc").addEventListener("change", (e) => $("#tree").toggleAttribute("no-descriptions", !e.target.checked));
+$("#show-bindings").addEventListener("change", (e) => {
+  $("#result").classList.toggle("no-bindings", !e.target.checked);
+  $("#tree").toggleAttribute("no-bindings", !e.target.checked);
+  updateLocation();
+});
 $("#show-paths").addEventListener("change", (e) => {
-  $("#tree").classList.toggle("show-paths", e.target.checked);
+  $("#tree").toggleAttribute("technical", e.target.checked);
   $("#path-style-box").hidden = !e.target.checked;
   state.mmDirty = true;
   if (state.view === "mindmap") renderMindmap();
   updateLocation();
 });
-$("#tree").addEventListener("click", async (e) => {
-  const b = e.target.closest(".copy-path");
-  if (!b) return;
-  e.preventDefault(); e.stopPropagation();
-  const text = b.previousElementSibling.textContent;
-  let ok = false;
-  try { await navigator.clipboard.writeText(text); ok = true; }
-  catch {
-    // Older browsers, or no clipboard permission: copy through a hidden text box.
-    const t = Object.assign(document.createElement("textarea"), { value: text });
-    t.style.cssText = "position:fixed;opacity:0";
-    document.body.append(t); t.select();
-    ok = document.execCommand("copy"); t.remove();
-  }
-  b.textContent = ok ? "✓" : "!"; b.classList.toggle("done", ok);
-  setTimeout(() => { b.textContent = "⧉"; b.classList.remove("done"); }, 1200);
-});
-$("#tree").addEventListener("click", (e) => {
-  const b = e.target.closest(".show-all");
-  if (!b) return;
-  e.preventDefault();
-  const ul = b.previousElementSibling;
-  const open = ul.classList.toggle("clipped") === false;
-  b.textContent = open ? "Show fewer" : `Show all ${b.dataset.n}`;
-});
 $("#path-style").addEventListener("change", (e) => { state.pathStyle = e.target.value; render(); updateLocation(); });
 $("#show-ctx").addEventListener("change", (e) => { state.showContext = e.target.checked; render(); });
 $("#show-groups").addEventListener("change", (e) => { state.showGroups = e.target.checked; render(); updateLocation(); });
-$("#expand-all").addEventListener("click", () => {
-  document.querySelectorAll("#tree details").forEach((d) => (d.open = true));
-  document.querySelectorAll("#tree tr.hrow").forEach((r) => setRowOpen(r, true));
-});
+$("#expand-all").addEventListener("click", () => $("#tree").expandAll());
 // Collapse folds every heading row to its top level; sections stay open so their tables show.
-$("#collapse-all").addEventListener("click", () => {
-  document.querySelectorAll("#tree tr.hrow").forEach((r) => r.classList.add("closed"));
-  document.querySelectorAll("#tree tr.hrow[data-depth='0']").forEach((r) => setRowOpen(r, false));
-});
+$("#collapse-all").addEventListener("click", () => $("#tree").collapseAll());
 $("#mm-fit").addEventListener("click", () => fitSoon());
 for (const id of ["#mm-values", "#mm-occ", "#mm-types", "#mm-arch"]) $(id).addEventListener("change", () => renderMindmap());
 $("#mm-svg").addEventListener("click", downloadSvg);
@@ -821,11 +594,11 @@ const params = new URLSearchParams(location.search);
 if (params.get("embed") === "1") document.documentElement.classList.add("embed");
 state.language = params.get("lang");
 state.view = VIEWS.includes(params.get("view")) ? params.get("view") : "tree";
-if (params.get("technical") === "1" || params.get("paths")) { $("#show-paths").checked = true; $("#tree").classList.add("show-paths"); $("#path-style-box").hidden = false; }
+if (params.get("technical") === "1" || params.get("paths")) { $("#show-paths").checked = true; $("#tree").setAttribute("technical", ""); $("#path-style-box").hidden = false; }
 state.pathStyle = params.get("paths") === "wt" ? "wt" : "aql";
 state.showGroups = params.get("groups") !== "0";
 $("#show-groups").checked = state.showGroups;
-if (params.get("bindings") === "0") { $("#show-bindings").checked = false; $("#result").classList.add("no-bindings"); }
+if (params.get("bindings") === "0") { $("#show-bindings").checked = false; $("#result").classList.add("no-bindings"); $("#tree").setAttribute("no-bindings", ""); }
 $("#path-style").value = state.pathStyle;
 const initial = params.get("url");
 if (initial) { $("#url").value = initial; loadFromUrl(initial); }
