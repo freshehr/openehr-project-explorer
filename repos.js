@@ -2,7 +2,7 @@
 // searches, reading a pasted repository link, and a repository's details.
 // Used by the search page and by tools/build-index.mjs (it runs in Node too).
 
-import { HOST_LABEL } from "./hosts.js?v=2026-12-14.6";
+import { HOST_LABEL } from "./hosts.js?v=2026-12-14.7";
 
 export const fromGithub = (r) => ({
   host: "github", owner: r.owner.login, repo: r.name, ref: r.default_branch,

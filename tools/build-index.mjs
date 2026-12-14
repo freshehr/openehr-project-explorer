@@ -96,7 +96,7 @@ async function pool(items, n, fn) {
   return out;
 }
 
-/** [path, name, description, keywords, purpose] for each file; trailing empty fields dropped. */
+/** [path, name, description, keywords, purpose, root class (templates)] for each file; trailing empty fields dropped. */
 async function readFiles(r, paths, prevRows) {
   let failed = 0;
   const prevByPath = new Map((prevRows ?? []).map((f) => [f[0], f]));
@@ -113,7 +113,7 @@ async function readFiles(r, paths, prevRows) {
       const text = await res.text();
       const sum = summarise(path, text, LANG);
       const det = /\.adls?$/i.test(path) ? adlDetails(text, sum.language ?? LANG) : {};
-      row = [path, sum.name ?? "", sum.description ?? "", (det.keywords ?? []).join(", "), clip(det.purpose) ?? ""];
+      row = [path, sum.name ?? "", sum.description ?? "", (det.keywords ?? []).join(", "), clip(det.purpose) ?? "", /\.adls?$/i.test(path) ? "" : sum.rmType ?? ""];
     } catch {
       failed++;
       // Keep what the last build read, rather than losing the description.
