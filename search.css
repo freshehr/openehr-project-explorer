@@ -63,7 +63,7 @@ main { width: 100%; max-width: 980px; margin: 0 auto; padding: 20px; }
 .f-name:hover { text-decoration: underline; }
 .f-fmt { font-size: 11px; padding: 0 6px; border-radius: 8px; }
 .f-rm:empty { display: none; }
-.f-rm .dt { font-size: 11px; line-height: 1.45; padding: 0 6px; }
+.f-rm oe-lozenge { font-size: 11px; line-height: 1.45; padding: 0 6px; }
 .f-fmt { background: var(--faint); color: var(--muted); }
 .template .f-fmt { background: var(--slot-c); color: var(--slot-i); }
 .f-desc { font-size: 13px; margin: 2px 0; }

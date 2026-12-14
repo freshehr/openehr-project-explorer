@@ -1,0 +1,186 @@
+/*
+ * Styles for <oe-lozenge> and <oe-template-tree>. The elements use light DOM, so
+ * this sheet is loaded once by the page. Theme it with the --oe-* variables below:
+ * each app maps its own colours onto them. The family colours (lozenges) have light
+ * and dark defaults; dark follows prefers-color-scheme, or [data-theme=dark].
+ */
+:root {
+  --oe-ink: #1c2024;
+  --oe-muted: #646b73;
+  --oe-faint: #e6e8eb;
+  --oe-line: #d5d9de;
+  --oe-panel: #ffffff;
+  --oe-accent: #0f6e78;
+  --oe-selected: color-mix(in srgb, var(--oe-accent) 12%, transparent);
+  --oe-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --oe-text-c: #eef1f4;    --oe-text-i: #475260;
+  --oe-coded-c: #e7f3ec;   --oe-coded-i: #1f6b3d;
+  --oe-qty-c: #e9effb;     --oe-qty-i: #284f9c;
+  --oe-time-c: #f6eee2;    --oe-time-i: #87531a;
+  --oe-slot-c: #f3ebf8;    --oe-slot-i: #6a3a8c;
+  --oe-other-c: #eef1f4;   --oe-other-i: #475260;
+  --oe-cluster-c: #e2f3f3; --oe-cluster-i: #17656b;
+  --oe-comp-c: #fbe9e4;    --oe-comp-i: #9a3412;
+  --oe-sect-c: #fbf1d6;    --oe-sect-i: #765400;
+  --oe-entry-c: #ecebfb;   --oe-entry-i: #4338a3;
+  --oe-ident-c: #eef4e1;   --oe-ident-i: #4b6114;
+  --oe-media-c: #fbe8f1;   --oe-media-i: #8c2a5c;
+  --oe-warn-c: #fbe9e0;    --oe-warn-i: #a3471c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --oe-ink: #e7eaed; --oe-muted: #9aa3ad; --oe-faint: #2a2f35; --oe-line: #353b42; --oe-panel: #1c2024; --oe-accent: #4fb3bd;
+    --oe-text-c: #2a3038;    --oe-text-i: #c3ccd6;
+    --oe-coded-c: #1d3428;   --oe-coded-i: #8fd3a8;
+    --oe-qty-c: #1e2a42;     --oe-qty-i: #9dbaf2;
+    --oe-time-c: #3a2c1a;    --oe-time-i: #e6b77c;
+    --oe-slot-c: #31233b;    --oe-slot-i: #d0a8ec;
+    --oe-other-c: #2a3038;   --oe-other-i: #c3ccd6;
+    --oe-cluster-c: #173031; --oe-cluster-i: #8fd6d6;
+    --oe-comp-c: #3a231b;    --oe-comp-i: #f2ab8c;
+    --oe-sect-c: #352c12;    --oe-sect-i: #e8cc72;
+    --oe-entry-c: #25233f;   --oe-entry-i: #b6b0f4;
+    --oe-ident-c: #283019;   --oe-ident-i: #c3db86;
+    --oe-media-c: #3a1f2c;   --oe-media-i: #eea7c9;
+    --oe-warn-c: #3a2418;    --oe-warn-i: #f0b090;
+  }
+}
+[data-theme=dark] {
+  --oe-text-c: #2a3038;    --oe-text-i: #c3ccd6;
+  --oe-coded-c: #1d3428;   --oe-coded-i: #8fd3a8;
+  --oe-qty-c: #1e2a42;     --oe-qty-i: #9dbaf2;
+  --oe-time-c: #3a2c1a;    --oe-time-i: #e6b77c;
+  --oe-slot-c: #31233b;    --oe-slot-i: #d0a8ec;
+  --oe-other-c: #2a3038;   --oe-other-i: #c3ccd6;
+  --oe-cluster-c: #173031; --oe-cluster-i: #8fd6d6;
+  --oe-comp-c: #3a231b;    --oe-comp-i: #f2ab8c;
+  --oe-sect-c: #352c12;    --oe-sect-i: #e8cc72;
+  --oe-entry-c: #25233f;   --oe-entry-i: #b6b0f4;
+  --oe-ident-c: #283019;   --oe-ident-i: #c3db86;
+  --oe-media-c: #3a1f2c;   --oe-media-i: #eea7c9;
+  --oe-warn-c: #3a2418;    --oe-warn-i: #f0b090;
+}
+
+/* ---------- Lozenges ---------- */
+oe-lozenge {
+  display: inline-block; font-size: 12px; line-height: 1.5; padding: 0 7px; border-radius: 4px; white-space: nowrap;
+  background: var(--oe-other-c); color: var(--oe-other-i);
+}
+oe-lozenge[data-family=text]        { background: var(--oe-text-c);    color: var(--oe-text-i); }
+oe-lozenge[data-family=coded]       { background: var(--oe-coded-c);   color: var(--oe-coded-i); }
+oe-lozenge[data-family=quantity]    { background: var(--oe-qty-c);     color: var(--oe-qty-i); }
+oe-lozenge[data-family=time]        { background: var(--oe-time-c);    color: var(--oe-time-i); }
+oe-lozenge[data-family=slot]        { background: var(--oe-slot-c);    color: var(--oe-slot-i); border: 1px dashed var(--oe-slot-i); }
+oe-lozenge[data-family=cluster]     { background: var(--oe-cluster-c); color: var(--oe-cluster-i); }
+oe-lozenge[data-family=composition] { background: var(--oe-comp-c);    color: var(--oe-comp-i); }
+oe-lozenge[data-family=section]     { background: var(--oe-sect-c);    color: var(--oe-sect-i); }
+oe-lozenge[data-family=entry]       { background: var(--oe-entry-c);   color: var(--oe-entry-i); }
+oe-lozenge[data-family=identifier]  { background: var(--oe-ident-c);   color: var(--oe-ident-i); }
+oe-lozenge[data-family=media]       { background: var(--oe-media-c);   color: var(--oe-media-i); }
+
+/* ---------- Template tree ---------- */
+oe-template-tree { display: block; font-size: 14px; color: var(--oe-ink); }
+oe-template-tree details.section { margin: 18px 0 6px; }
+oe-template-tree details.section > details.section { margin-left: 6px; padding-left: 16px; border-left: 2px solid var(--oe-line); }
+oe-template-tree summary { cursor: pointer; list-style: none; }
+oe-template-tree summary::-webkit-details-marker { display: none; }
+oe-template-tree .sec-title { display: inline; margin: 0; font-size: 19px; }
+oe-template-tree h4.sec-title, oe-template-tree h5.sec-title, oe-template-tree h6.sec-title { font-size: 16.5px; }
+oe-template-tree summary::before, oe-template-tree .twisty::before {
+  content: ""; display: inline-block; width: 0; height: 0; margin: 0 8px 2px 0;
+  border-left: 5px solid var(--oe-muted); border-top: 4px solid transparent; border-bottom: 4px solid transparent;
+  transition: transform .15s; vertical-align: middle; transform: rotate(90deg);
+}
+oe-template-tree details:not([open]) > summary::before, oe-template-tree tr.closed .twisty::before { transform: none; }
+oe-template-tree .sec-id { margin: 4px 0 0; font-size: 13px; color: var(--oe-muted); }
+oe-template-tree .sec-desc { margin: 6px 0 10px; max-width: 90ch; }
+oe-template-tree details.section.sel > summary .sec-title { background: var(--oe-selected); border-radius: 4px; }
+
+oe-template-tree .table-wrap { overflow-x: auto; margin: 8px 0 4px; }
+oe-template-tree table.items { width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--oe-panel); }
+oe-template-tree col.c-item { width: 34%; } oe-template-tree col.c-desc { width: 33%; } oe-template-tree col.c-vals { width: 33%; }
+oe-template-tree th { text-align: left; font-weight: 600; font-size: 13px; padding: 7px 10px; background: var(--oe-faint); border: 1px solid var(--oe-line); }
+oe-template-tree td { vertical-align: top; padding: 7px 10px; border: 1px solid var(--oe-line); overflow-wrap: anywhere; }
+oe-template-tree td p { margin: 0 0 6px; } oe-template-tree td p:last-child { margin-bottom: 0; }
+oe-template-tree tr.hrow td { background: var(--oe-faint); cursor: pointer; }
+oe-template-tree tr.sel > td { background: var(--oe-selected); }
+oe-template-tree tr.hrow .name { font-weight: 650; }
+oe-template-tree tr.hrow.grp .name { font-weight: 500; font-style: italic; color: var(--oe-muted); text-transform: capitalize; }
+oe-template-tree tr.hrow .hdesc { color: var(--oe-muted); font-size: 13px; margin: 3px 0 0 13px; }
+oe-template-tree tr.hrow .path { margin-left: 13px; }
+oe-template-tree tr.slotgrp > td { background: color-mix(in srgb, var(--oe-slot-c) 45%, transparent); }
+oe-template-tree .name { font-weight: 600; }
+oe-template-tree .occ { font-family: var(--oe-mono); font-size: 12px; color: var(--oe-muted); }
+oe-template-tree .types { margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+oe-template-tree .hrow oe-lozenge { margin-left: 6px; vertical-align: 1px; }
+oe-template-tree .muted { color: var(--oe-muted); font-size: 12px; }
+oe-template-tree .arch { font-family: var(--oe-mono); font-size: 11px; color: var(--oe-muted); border: 1px dashed var(--oe-line); border-radius: 4px; padding: 0 5px; }
+oe-template-tree .flag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--oe-faint); color: var(--oe-muted); }
+oe-template-tree .flag.missing { background: var(--oe-warn-c); color: var(--oe-warn-i); }
+oe-template-tree .flag, oe-template-tree .arch { margin-left: 6px; }
+oe-template-tree .types .flag, oe-template-tree .types .arch { margin-left: 0; }
+oe-template-tree tr.is-hidden .name { opacity: .6; font-style: italic; }
+oe-template-tree tr.is-context .name { color: var(--oe-muted); }
+
+/* Allowed values (wt2xt style) */
+oe-template-tree ul.codes { margin: 0 0 6px; padding-left: 18px; }
+oe-template-tree ul.codes li { padding: 1px 0; }
+oe-template-tree ul.codes.clipped li.extra { display: none; }
+oe-template-tree ul.codes li.more { display: none; list-style: none; color: var(--oe-muted); }
+oe-template-tree ul.codes.clipped li.more { display: list-item; }
+oe-template-tree .show-all {
+  margin: 0 0 6px; padding: 0; border: 0; background: none; cursor: pointer;
+  color: var(--oe-accent); font-size: 13px; text-decoration: underline; text-underline-offset: 2px;
+}
+oe-template-tree .vgroup { margin: 0 0 2px; font-size: 13.5px; }
+oe-template-tree .vlabel { color: var(--oe-muted); font-weight: 600; font-size: 12.5px; }
+oe-template-tree ul.vlist { margin: 0 0 6px; padding-left: 18px; font-size: 13.5px; }
+oe-template-tree ul.vlist li { padding: 1px 0; }
+oe-template-tree ul.vlist.slots code { background: var(--oe-slot-c); color: var(--oe-slot-i); padding: 0 5px; border-radius: 4px; }
+oe-template-tree ul.vlist.annotations .akey { color: var(--oe-muted); font-family: var(--oe-mono); font-size: 12.5px; }
+oe-template-tree .vnote { font-style: italic; color: var(--oe-muted); font-size: 13px; }
+oe-template-tree .vtype { margin: 4px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--oe-muted); }
+oe-template-tree .ord { font-family: var(--oe-mono); font-size: 12.5px; color: var(--oe-muted); }
+oe-template-tree .node-comment {
+  margin-top: 6px; padding: 4px 8px; border-left: 3px solid var(--oe-time-i); background: var(--oe-time-c);
+  border-radius: 0 4px 4px 0; font-size: 13px;
+}
+oe-template-tree .node-comment .clabel { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--oe-time-i); }
+
+/* Paths and codes: shown when technical */
+oe-template-tree .path { display: none; color: var(--oe-muted); font-size: 12px; margin-top: 4px; }
+oe-template-tree .path code { font-family: var(--oe-mono); font-size: 11.5px; overflow-wrap: anywhere; }
+oe-template-tree .path .plabel { font-size: 10.5px; font-weight: 700; letter-spacing: .03em; margin-right: 6px; }
+oe-template-tree[technical] .path { display: block; }
+oe-template-tree .ccode { display: none; font-family: var(--oe-mono); font-size: .86em; color: var(--oe-muted); }
+oe-template-tree[technical] .ccode { display: inline; }
+oe-template-tree .copy-path {
+  margin-left: 4px; padding: 0 4px; border: 1px solid transparent; border-radius: 4px;
+  background: none; color: var(--oe-muted); font-size: 12px; line-height: 1.4; cursor: pointer; vertical-align: baseline;
+}
+oe-template-tree .copy-path:hover { border-color: var(--oe-line); color: var(--oe-accent); background: var(--oe-panel); }
+oe-template-tree .copy-path.done { color: var(--oe-coded-i); }
+
+/* Descriptions: hidden with no-descriptions */
+oe-template-tree[no-descriptions] .c-desc, oe-template-tree[no-descriptions] .hdesc,
+oe-template-tree[no-descriptions] .sec-desc, oe-template-tree[no-descriptions] .node-comment { display: none; }
+oe-template-tree[no-descriptions] col.c-item, oe-template-tree[no-descriptions] col.c-vals { width: 50%; }
+
+/* Term bindings (SNOMED CT, LOINC …): chips under a node's name, or behind a marker after a coded value */
+oe-template-tree .bindings { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+oe-template-tree .bindings.inline { display: inline-flex; margin: 0 0 0 6px; vertical-align: baseline; }
+oe-template-tree .bind {
+  font-family: var(--oe-mono); font-size: 11px; line-height: 1.6; padding: 0 6px; border-radius: 4px;
+  background: var(--oe-qty-c); color: var(--oe-qty-i); text-decoration: none; white-space: nowrap;
+}
+oe-template-tree a.bind:hover { text-decoration: underline; }
+oe-template-tree .vbind { margin-left: 6px; white-space: nowrap; }
+oe-template-tree .vbind-btn {
+  font: 600 10px/1.5 var(--oe-mono); padding: 0 5px; border-radius: 4px; cursor: pointer;
+  background: transparent; color: var(--oe-qty-i); border: 1px solid var(--oe-qty-i); opacity: .75; vertical-align: 1px;
+}
+oe-template-tree .vbind-btn:hover, oe-template-tree .vbind.open .vbind-btn { opacity: 1; background: var(--oe-qty-c); }
+oe-template-tree .vbind .vbind-list { display: none; }
+oe-template-tree .vbind.open .vbind-list { display: inline-flex; margin-left: 4px; }
+oe-template-tree[no-bindings] .bindings, oe-template-tree[no-bindings] .vbind { display: none; }
+oe-template-tree [hidden] { display: none !important; }

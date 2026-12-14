@@ -124,7 +124,7 @@ main { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 24px 20
 .chip[data-state=published] { background: var(--coded-c); color: var(--coded-i); }
 .chip[data-state=in_development], .chip[data-state=draft] { background: var(--time-c); color: var(--time-i); }
 .root-name { color: var(--ink); font-size: 15px; font-weight: 600; }
-.root-name .dt { font-size: 11px; vertical-align: 1px; }
+.root-name oe-lozenge { font-size: 11px; vertical-align: 1px; }
 .sub { display: flex; gap: 14px; flex-wrap: wrap; align-items: baseline; color: var(--muted); font-size: 13px; margin-top: 4px; }
 .lead { margin: 10px 0 6px; max-width: 75ch; }
 .about { margin-top: 6px; }
@@ -151,67 +151,13 @@ main { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 24px 20
 .toolbar label { display: inline-flex; gap: 5px; align-items: center; color: var(--muted); }
 .toolbar button { padding: 4px 10px; font-size: 13px; }
 
-/* Tree (laid out like wt2xt's AsciiDoc/HTML: sections + Data item | Description | Allowed values) */
-.tree { font-size: 14px; }
-.tree details.section { margin: 18px 0 6px; }
-.tree details.section > details.section { margin-left: 6px; padding-left: 16px; border-left: 2px solid var(--line); }
-.tree summary { cursor: pointer; list-style: none; }
-.tree summary::-webkit-details-marker { display: none; }
-.tree .sec-title { display: inline; margin: 0; font-size: 19px; }
-.tree h4.sec-title, .tree h5.sec-title, .tree h6.sec-title { font-size: 16.5px; }
-.tree summary::before, .tree .twisty::before {
-  content: ""; display: inline-block; width: 0; height: 0; margin: 0 8px 2px 0;
-  border-left: 5px solid var(--muted); border-top: 4px solid transparent; border-bottom: 4px solid transparent;
-  transition: transform .15s; vertical-align: middle; transform: rotate(90deg);
-}
-.tree details:not([open]) > summary::before, .tree tr.closed .twisty::before { transform: none; }
-.tree .sec-id { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
-.tree .sec-desc { margin: 6px 0 10px; max-width: 90ch; }
-
-.tree .table-wrap { overflow-x: auto; margin: 8px 0 4px; }
-.tree table.items { width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--panel); }
-.tree col.c-item { width: 34%; } .tree col.c-desc { width: 33%; } .tree col.c-vals { width: 33%; }
-.tree th { text-align: left; font-weight: 600; font-size: 13px; padding: 7px 10px; background: var(--faint); border: 1px solid var(--line); }
-.tree td { vertical-align: top; padding: 7px 10px; border: 1px solid var(--line); overflow-wrap: anywhere; }
-.tree td p { margin: 0 0 6px; } .tree td p:last-child { margin-bottom: 0; }
-.tree tr.hrow td { background: var(--faint); cursor: pointer; }
-.tree tr.hrow .name { font-weight: 650; }
-.tree tr.hrow.grp .name { font-weight: 500; font-style: italic; color: var(--muted); text-transform: capitalize; }
-.tree tr.hrow .hdesc { color: var(--muted); font-size: 13px; margin: 3px 0 0 13px; }
-.tree tr.hrow .path { margin-left: 13px; }
-.tree .name { font-weight: 600; }
-.tree .occ { font-family: var(--mono); font-size: 12px; color: var(--muted); }
-.tree .types { margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.tree .rm { font-size: 12px; color: var(--muted); }
-.dt {
-  display: inline-block; font-size: 12px; line-height: 1.5; padding: 0 7px; border-radius: 4px;
-  background: var(--other-c); color: var(--other-i);
-}
-.dt[data-family=text]     { background: var(--text-c);  color: var(--text-i); }
-.dt[data-family=coded]    { background: var(--coded-c); color: var(--coded-i); }
-.dt[data-family=quantity] { background: var(--qty-c);   color: var(--qty-i); }
-.dt[data-family=time]     { background: var(--time-c);  color: var(--time-i); }
-.dt[data-family=slot]     { background: var(--slot-c);  color: var(--slot-i); }
-.dt[data-family=cluster]  { background: var(--cluster-c); color: var(--cluster-i); }
-.dt[data-family=composition] { background: var(--comp-c);  color: var(--comp-i); }
-.dt[data-family=section]  { background: var(--sect-c);  color: var(--sect-i); }
-.dt[data-family=entry]    { background: var(--entry-c); color: var(--entry-i); }
-.dt[data-family=identifier] { background: var(--ident-c); color: var(--ident-i); }
-.dt[data-family=media]    { background: var(--media-c); color: var(--media-i); }
-.tree .hrow .dt { margin-left: 6px; vertical-align: 1px; }
-.tree .comment { color: var(--muted); }
-.tree .constraint { font-size: 13px; }
-.tree .constraint .k { color: var(--muted); }
-.tree .constraint code { background: var(--slot-c); color: var(--slot-i); padding: 0 5px; border-radius: 4px; }
-.tree ul.codes { margin: 0 0 6px; padding-left: 18px; }
-.tree ul.codes li { padding: 1px 0; }
-.tree .path { display: none; color: var(--muted); font-size: 12px; margin-top: 4px; }
-.tree .path code { font-size: 11.5px; overflow-wrap: anywhere; }
-.tree.show-paths .path { display: block; }
-.tree.no-desc .c-desc, .tree.no-desc .hdesc, .tree.no-desc .sec-desc { display: none; }
-.tree.no-desc col.c-item { width: 50%; } .tree.no-desc col.c-vals { width: 50%; }
-.tree tr.is-hidden .name { opacity: .6; font-style: italic; }
-.tree tr.is-context .name { color: var(--muted); }
+/* The tree is <oe-template-tree> (vendor/openehr-elements-VERSION/elements.css). The page
+   header borrows a few of its looks for the root's annotations and comment. */
+.tree .vgroup { margin: 0 0 2px; font-size: 13.5px; }
+.tree .vlabel { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+.tree ul.vlist { margin: 0 0 6px; padding-left: 18px; font-size: 13.5px; }
+.tree ul.vlist li { padding: 1px 0; }
+.tree ul.vlist.annotations .akey { color: var(--muted); font-family: var(--mono); font-size: 12.5px; }
 
 /* Mind map */
 .mindmap { height: calc(100vh - 230px); min-height: 420px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
@@ -271,50 +217,16 @@ footer { text-align: center; padding: 16px; font-size: 12px; color: var(--muted)
 
 [hidden] { display: none !important; }
 
-/* Codes of coded values, shown with Paths */
-.ccode { display: none; font-family: var(--mono); font-size: .86em; color: var(--muted); }
-.tree.show-paths .ccode { display: inline; }
 .mm-ccode { font-family: var(--mono); font-size: .9em; opacity: .7; }
 
-.tree .flag, .tree .rm, .tree .arch { margin-left: 6px; }
-.tree .types .flag, .tree .types .rm, .tree .types .arch { margin-left: 0; }
-
-/* Allowed values (wt2xt style) and comments */
-.tree .vgroup { margin: 0 0 2px; font-size: 13.5px; }
-.tree .vlabel { color: var(--muted); font-weight: 600; font-size: 12.5px; }
-.tree ul.vlist { margin: 0 0 6px; padding-left: 18px; font-size: 13.5px; }
-.tree ul.vlist li { padding: 1px 0; }
-.tree ul.vlist.slots code { background: var(--slot-c); color: var(--slot-i); padding: 0 5px; border-radius: 4px; }
-.tree .vnote { font-style: italic; color: var(--muted); font-size: 13px; }
-.tree .vtype { margin: 4px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
-.tree .ord { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
 .node-comment {
   margin-top: 6px; padding: 4px 8px; border-left: 3px solid var(--time-i); background: var(--time-c);
   border-radius: 0 4px 4px 0; font-size: 13px;
 }
 .node-comment .clabel { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--time-i); }
-.tree.no-desc .node-comment { display: none; }
 .mm-val { font-family: var(--mono); font-weight: 500; opacity: .7; }
 .lead-comment { max-width: 75ch; margin: 0 0 6px; }
 .lead-comment:empty { display: none; }
-
-/* Copy-path button */
-.copy-path {
-  margin-left: 4px; padding: 0 4px; border: 1px solid transparent; border-radius: 4px;
-  background: none; color: var(--muted); font-size: 12px; line-height: 1.4; cursor: pointer; vertical-align: baseline;
-}
-.copy-path:hover { border-color: var(--line); color: var(--accent); background: var(--panel); }
-.copy-path.done { color: var(--coded-i); }
-
-/* Long code lists: first 7, then "Show all" */
-ul.codes.clipped li.extra { display: none; }
-ul.codes li.more { display: none; list-style: none; color: var(--muted); }
-ul.codes.clipped li.more { display: list-item; }
-.show-all {
-  margin: 0 0 6px; padding: 0; border: 0; background: none; cursor: pointer;
-  color: var(--accent); font-size: 13px; text-decoration: underline; text-underline-offset: 2px;
-}
-.tree ul.vlist.annotations .akey { color: var(--muted); font-family: var(--mono); font-size: 12.5px; }
 
 /* On the start page the two option cards carry the inputs; the header keeps only the brand and nav. */
 body:has(#empty:not([hidden])) .bar .load { display: none; }
@@ -329,15 +241,6 @@ body:has(#empty:not([hidden])) .bar .load { display: none; }
 a.bind:hover { text-decoration: underline; }
 #root-bindings .bindings { margin: 6px 0 0; }
 .no-bindings .bindings, .no-bindings .vbind { display: none; }
-/* A coded value's bindings stay folded behind a small marker until it is clicked. */
-.vbind { margin-left: 6px; white-space: nowrap; }
-.vbind-btn {
-  font: 600 10px/1.5 var(--mono); padding: 0 5px; border-radius: 4px; cursor: pointer;
-  background: transparent; color: var(--qty-i); border: 1px solid var(--qty-i); opacity: .75; vertical-align: 1px;
-}
-.vbind-btn:hover, .vbind.open .vbind-btn { opacity: 1; background: var(--qty-c); }
-.vbind .vbind-list { display: none; }
-.vbind.open .vbind-list { display: inline-flex; margin-left: 4px; }
 #bind-toggle:has(input:disabled) { opacity: .5; }
 
 /* Code host icons, in brand colours (GitHub follows the text colour). */
@@ -390,8 +293,6 @@ button.small { font-size: 12px; padding: 2px 9px; }
 #download-set[hidden] { display: none; }
 
 /* Slot headings: archetypes filling the same slot, grouped under the slot's name. */
-.tree .dt[data-family=slot] { border: 1px dashed var(--slot-i); }
-.tree tr.slotgrp > td { background: color-mix(in srgb, var(--slot-c) 45%, transparent); }
 /* Mind map: archetype roots and slots as outlined badges (slots dashed), muted details. */
 .mm-badge { border: 1px solid var(--accent); border-radius: 3px; padding: 0 5px; color: var(--accent); font-weight: 650; }
 .mm-badge.slot { border-style: dashed; border-color: var(--slot-i); color: var(--slot-i); }
