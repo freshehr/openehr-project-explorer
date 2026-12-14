@@ -2,11 +2,11 @@
 // selected one shown in the viewer beside it. Shareable as
 // repo.html?repo=github.com/owner/repo[/tree/<branch>/<folder>]&file=<path>.
 
-import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-14.10";
-import { fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-14.10";
-import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-14.10";
-import { parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-14.10";
-import { baseName, relTime, indexReady, indexEntry, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-14.10";
+import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-14.11";
+import { fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-14.11";
+import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-14.11";
+import { parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-14.11";
+import { baseName, relTime, indexReady, indexEntry, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-14.11";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
