@@ -1,8 +1,9 @@
 import * as lib from "./vendor/ehrtslib-0.21.0-parser.min.js";
-import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, splitTerm } from "./model.js?v=2026-12-14.6";
-import { templateKind } from "./template.js?v=2026-12-14.6";
-import { hostIcon } from "./hosts.js?v=2026-12-14.6";
-import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-14.6";
+import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, splitTerm } from "./model.js?v=2026-12-14.7";
+import { templateKind } from "./template.js?v=2026-12-14.7";
+import { hostIcon } from "./hosts.js?v=2026-12-14.7";
+import { rmLozenge } from "./summary.js?v=2026-12-14.7";
+import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-14.7";
 
 const MARKMAP_URL = "https://cdn.jsdelivr.net/npm/markmap-view@0.18.13/+esm";
 // The full ehrtslib bundle (template flattening, Web Template) is only loaded for templates.
@@ -38,7 +39,7 @@ async function openDocument(text, src, localFiles = []) {
   try {
     if (kind) {
       showStatus("Loading template tools…");
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.6")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.7")]);
       doc = await T.loadTemplate(core, { src, text, localFiles, onProgress: (m) => showStatus(esc(m)) });
     } else {
       doc = archetypeDoc(text);
@@ -211,7 +212,9 @@ const DT_FAMILY = (t) =>
   /CODED|ORDINAL|SCALE|CODE_PHRASE|BOOLEAN/.test(t) ? "coded" :
   /QUANTITY|COUNT|PROPORTION|DURATION/.test(t) ? "quantity" :
   /DATE|TIME/.test(t) ? "time" :
-  /TEXT|PARSABLE/.test(t) ? "text" : "other";
+  /TEXT|PARSABLE/.test(t) ? "text" :
+  /IDENTIFIER|URI/.test(t) ? "identifier" :
+  /MULTIMEDIA/.test(t) ? "media" : "other";
 
 /** The code shown before a coded value's text when Technical is on: at0004, 433, SNOMED-CT::123 … */
 const codeOf = (c) => String(c.code).replace(/^local::/, "");
@@ -252,7 +255,7 @@ function renderSection(parent, n, level, isRoot = false) {
     const h = Math.min(level, 6);
     det.innerHTML = `<summary><h${h} class="sec-title"><span class="name">${esc(n.label)}</span>` +
       `${n.occurrences ? ` <span class="occ">[${esc(n.occurrences)}]</span>` : ""}${n.slotGroup ? ` ${slotLozenge(n)}` : ""}${flags(n)}</h${h}></summary>` +
-      `${n.slotGroup ? "" : `<p class="sec-id"><code>${esc(rmOf(n))}: <em>${esc(n.archetypeId)}</em></code>`}` +
+      `${n.slotGroup ? "" : `<p class="sec-id">${rmLozenge(rmOf(n))} <code><em>${esc(n.archetypeId)}</em></code>`}` +
       `${n.renamedFrom ? ` <span class="muted">archetype name: ${esc(n.renamedFrom)}</span>` : ""}${n.slotGroup ? "" : "</p>"}` +
       `${bindingsHtml(n.bindings)}` +
       `${usefulDesc(n) ? `<p class="sec-desc">${esc(usefulDesc(n))}</p>` : ""}${n.comment ? `<div class="sec-desc">${commentHtml(n)}</div>` : ""}` +
@@ -348,17 +351,14 @@ const detailHtml = (d) =>
 
 const indent = (depth) => `style="padding-left:${10 + depth * 16}px"`;
 
-/** Clusters get a lozenge like a data type. */
-const CLUSTER_LOZENGE = `<span class="dt" data-family="cluster" title="CLUSTER">Cluster</span>`;
 
 function headerRow(n, depth) {
   const tr = document.createElement("tr");
   tr.className = `hrow${n.group ? " grp" : ""}${n.slotGroup ? " slotgrp" : ""}${n.hidden ? " is-hidden" : ""}`;
   tr.dataset.depth = depth;
-  const kind = n.group || n.slotGroup ? "" : (rmOf(n) || "").replace(/_/g, " ").toLowerCase();
   tr.innerHTML = `<td colspan="3" ${indent(depth)}><span class="twisty"></span><span class="name">${esc(n.label)}</span>` +
     `${n.occurrences && !n.group ? ` <span class="occ">[${esc(n.occurrences)}]</span>` : ""}` +
-    `${n.slotGroup ? ` ${slotLozenge(n)}` : kind === "cluster" ? ` ${CLUSTER_LOZENGE}` : kind ? ` <span class="rm">${esc(kind)}</span>` : ""}` +
+    `${n.slotGroup ? ` ${slotLozenge(n)}` : !n.group && rmOf(n) ? ` ${rmLozenge(rmOf(n))}` : ""}` +
     `${n.archetypeId ? ` <span class="arch">${esc(n.archetypeId)}</span>` : ""}${flags(n)}` +
     `${bindingsHtml(n.bindings)}` +
     `${!n.group && usefulDesc(n) ? `<div class="hdesc">${esc(usefulDesc(n))}</div>` : ""}` +
@@ -377,8 +377,7 @@ function dataRow(n, depth) {
     `<div class="types">${(n.dataTypes ?? []).map((d) => `<span class="dt" data-family="${DT_FAMILY(d.type)}" title="${esc(d.type)}">${esc(dtLabel(d.type))}</span>`).join("")}` +
       `${n.slot ? `<span class="dt" data-family="slot">Slot · ${esc((n.rmType ?? "").toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()))}</span>` : ""}` +
       `${n.ism ? `<span class="dt" data-family="time" title="ISM state">${esc(n.ism.state ?? "?")}${n.ism.transition ? ` · ${esc(n.ism.transition)}` : ""}</span>` : ""}` +
-      `${!n.dataTypes?.length && !n.slot && !n.ism && n.rmType === "CLUSTER" ? CLUSTER_LOZENGE : ""}` +
-      `${!n.dataTypes?.length && !n.slot && !n.ism && n.rmType && n.rmType !== "CLUSTER" ? `<span class="rm">${esc(n.rmType.toLowerCase().replace(/_/g, " "))}</span>` : ""}` +
+      `${!n.dataTypes?.length && !n.slot && !n.ism && n.rmType ? rmLozenge(n.rmType) : ""}` +
       `${n.archetypeId ? `<span class="arch">${esc(n.archetypeId)}</span>` : ""}${flags(n)}</div>`,
     bindingsHtml(n.bindings),
     pathHtml(n),
@@ -551,12 +550,12 @@ async function downloadFileSet() {
       set = { files: doc.files, unresolved: doc.unresolved ?? [] };
     }
     if (!set) {
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.6")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.7")]);
       set = await T.collectFileSet(core, { src, text: state.rootText, localFiles: state.localFiles ?? [], onProgress: (m) => (btn.textContent = m) });
     }
     state.fileSet = set;
     btn.textContent = "Zipping…";
-    const { makeZip } = await import("./zip.js?v=2026-12-14.6");
+    const { makeZip } = await import("./zip.js?v=2026-12-14.7");
     const used = new Set();
     const entries = set.files.map((f) => {
       const folder = /\.adls?$/i.test(f.name) ? "archetypes" : "templates";

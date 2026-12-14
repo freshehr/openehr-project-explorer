@@ -3,10 +3,10 @@
 // lists the templates and archetypes in each one, with the root node's
 // description and a link to view them in the viewer. Runs in the browser.
 
-import { listRepoPaths, viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-14.6";
-import { summarise, fileGroup, fileFormat, rmTypeOf } from "./summary.js?v=2026-12-14.6";
-import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-14.6";
-import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-14.6";
+import { listRepoPaths, viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-14.7";
+import { summarise, fileGroup, fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-14.7";
+import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-14.7";
+import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-14.7";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -158,7 +158,7 @@ function indexed(r) {
 }
 
 /** Text the file filter matches for an indexed file (same fields as a row on screen, plus keywords and purpose). */
-const indexHay = (f) => `${f[0]} ${baseName(f[0])} ${f[1] ?? ""} ${rmTypeOf(f[0]) ?? ""} ${fileFormat(f[0])} ${f[2] ?? ""} ${f[3] ?? ""} ${f[4] ?? ""}`.toLowerCase();
+const indexHay = (f) => `${f[0]} ${baseName(f[0])} ${f[1] ?? ""} ${rmTypeOf(f[0]) ?? f[5] ?? ""} ${fileFormat(f[0])} ${f[2] ?? ""} ${f[3] ?? ""} ${f[4] ?? ""}`.toLowerCase();
 
 // ---------- Rendering: repositories ----------
 
@@ -257,13 +257,14 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /** A file's row; `info` is its entry from the index, if the list came from there. */
 function fileRow(r, path, info) {
   const view = viewUrlFor(r, path);
-  const rm = fileGroup(path) === "archetype" ? rmTypeOf(path) : undefined;
-  const [, name, desc, keywords, purpose] = info ?? [];
+  const [, name, desc, keywords, purpose, rootType] = info ?? [];
+  // Archetypes: the class in the file name. Templates: their root archetype's class, from the index or the file.
+  const rm = fileGroup(path) === "archetype" ? rmTypeOf(path) : rootType;
   const extra = [keywords, purpose].filter(Boolean).join(" ");
   return `<li${info ? "" : ` data-src="${esc(resolveSourceUrl(view).fetchUrl)}"`} data-path="${esc(path)}" data-host="${r.host}"${extra ? ` data-extra="${esc(extra)}"` : ""}>
     <div class="f-head">
       <a class="f-name" href="./?url=${encodeURIComponent(view)}"${name && name !== baseName(path) ? ` title="${esc(baseName(path))}"` : ""}>${esc(name || baseName(path))}</a>
-      ${rm ? `<span class="f-rm">${esc(rm)}</span>` : ""}
+      <span class="f-rm">${rmLozenge(rm)}</span>
       <span class="f-fmt">${esc(fileFormat(path))}</span>
     </div>
     ${info ? `<div class="f-desc${desc ? "" : " missing"}">${esc(desc || "No description.")}</div>` : `<div class="f-desc pending">…</div>`}
@@ -413,7 +414,7 @@ const pausedNote = (host) => `Description paused: ${HOST_LABEL[host]} is limitin
 
 async function describe(li) {
   const { src, path, host } = li.dataset;
-  const key = `oc-sum:${LANG}:${src}`;
+  const key = `oc-sum2:${LANG}:${src}`;
   let sum = cached(key);
   if (!sum && Date.now() < (pausedUntil[host] ?? 0)) {
     sum = { paused: true };
@@ -441,6 +442,7 @@ async function describe(li) {
     li.closest("details")?.removeAttribute("data-loaded");
     return;
   }
+  if (sum.rmType && fileGroup(path) === "template") li.querySelector(".f-rm").innerHTML = rmLozenge(sum.rmType);
   if (sum.name) {
     const a = li.querySelector(".f-name");
     if (sum.name !== a.textContent) {

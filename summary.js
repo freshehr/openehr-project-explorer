@@ -21,8 +21,19 @@ export function rmTypeOf(path) {
   return /openEHR-[A-Z]+-([A-Z_]+)\./.exec(path.split("/").pop())?.[1];
 }
 
+const ENTRY_RM = /^(OBSERVATION|EVALUATION|INSTRUCTION|ACTION|ADMIN_ENTRY|GENERIC_ENTRY)$/;
+/** Colour family of a reference model class's lozenge. */
+export const rmFamily = (t) =>
+  t === "COMPOSITION" ? "composition" : t === "SECTION" ? "section" : t === "CLUSTER" ? "cluster" :
+  ENTRY_RM.test(t ?? "") ? "entry" : "structure";
+/** OBSERVATION → Observation, ADMIN_ENTRY → Admin entry. */
+export const rmLabel = (t) => (t ?? "").toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+/** A class's lozenge: SECTION → a coloured "Section". */
+export const rmLozenge = (t) => t ? `<span class="dt" data-family="${rmFamily(t)}" title="${escHtml(t)}">${escHtml(rmLabel(t))}</span>` : "";
+
 /**
- * { name, description, language } for the file, in `preferred` language when the
+ * { name, description, language, rmType } for the file, in `preferred` language when the
  * file has it, otherwise its original language. Fields it cannot find are undefined.
  */
 export function summarise(path, text, preferred) {
@@ -73,7 +84,8 @@ function fromTJson(text, preferred) {
   const original = t.originalLanguage?.codeString;
   const lang = preferred && defs[preferred]?.[code] ? preferred : original ?? Object.keys(defs)[0];
   const term = defs[lang]?.[code] ?? {};
-  return { name: t.templateId ?? prettify(term.text), description: term.description?.trim(), language: lang };
+  const rmType = t.definition?.rmTypeName ?? /^openEHR-[A-Z]+-([A-Z_]+)\./.exec(t.parentArchetypeId ?? t.definition?.archetypeId?.value ?? "")?.[1];
+  return { name: t.templateId ?? prettify(term.text), description: term.description?.trim(), language: lang, rmType };
 }
 
 /** `visual_acuity_test` → `Visual acuity test`; leaves real names alone. */
@@ -102,7 +114,8 @@ function purposeOf(text) {
 
 function fromOet(text) {
   // An .oet has no terminology of its own: its root node's text lives in the archetype.
-  return { name: firstTag(text, "name"), description: purposeOf(text) };
+  const rmType = /<definition\b[^>]*\barchetype_id="openEHR-[A-Z]+-([A-Z_]+)\./.exec(text)?.[1];
+  return { name: firstTag(text, "name"), description: purposeOf(text), rmType };
 }
 
 function fromOpt(text) {
@@ -117,5 +130,6 @@ function fromOpt(text) {
     for (const m of text.matchAll(re)) last = m[1];
     if (last) description = xmlText(/<items id="description">([\s\S]*?)<\/items>/.exec(last)?.[1]) || undefined;
   }
-  return { name, description: description ?? purposeOf(text) };
+  const rmType = def ? firstTag(text.slice(def.index), "rm_type_name") : undefined;
+  return { name, description: description ?? purposeOf(text), rmType };
 }
