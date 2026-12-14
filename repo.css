@@ -1,12 +1,14 @@
 /* The repository view: the file list on the left, the selected file on the right. */
 main.rv {
   max-width: none; padding: 0;
-  display: grid; grid-template-columns: minmax(260px, 380px) minmax(0, 1fr);
-  height: calc(100vh - 53px);
+  display: grid; grid-template-columns: clamp(200px, 32%, 380px) minmax(0, 1fr);
+  flex: 1; min-height: 0;
 }
+/* The header takes what it needs (it wraps on narrow windows); the columns fill the rest. */
+body.repo-page { height: 100vh; height: 100dvh; display: flex; flex-direction: column; margin: 0; overflow: hidden; }
 .repo-page footer { display: none; }
 
-.rv-list { overflow: auto; padding: 14px 16px 24px; border-right: 1px solid var(--line); background: var(--panel); }
+.rv-list { overflow: auto; overscroll-behavior: contain; padding: 14px 16px 24px; border-right: 1px solid var(--line); background: var(--panel); }
 .rv-head .rv-title { font-size: 18px; margin: 0 0 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .rv-head .rv-title .owner { font-weight: 450; color: var(--muted); }
 .rv-head .host { display: inline-flex; color: inherit; }
@@ -31,8 +33,9 @@ main.rv {
 .rv-file iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
 .rv-placeholder { margin: 40px auto; color: var(--muted); max-width: 40ch; text-align: center; }
 
-@media (max-width: 760px) {
-  main.rv { display: block; height: auto; }
+@media (max-width: 560px) {
+  body.repo-page { height: auto; display: block; overflow: visible; }
+  main.rv { display: block; }
   .rv-list { border-right: 0; border-bottom: 1px solid var(--line); max-height: 45vh; }
   .rv-file iframe { height: 85vh; flex: none; }
 }

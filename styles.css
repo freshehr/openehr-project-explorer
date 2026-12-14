@@ -397,6 +397,7 @@ button.small { font-size: 12px; padding: 2px 9px; }
 .files li.missing.optional { color: var(--muted); }
 
 /* Inside the repository view's frame: no page header or footer */
+html.embed { overscroll-behavior: contain; }
 .embed .bar, .embed footer, .embed #repo-link { display: none; }
 .embed main { max-width: none; padding-top: 14px; }
 .embed .toolbar { top: 0; }
