@@ -32,8 +32,11 @@ globalThis.fetch = async (url, opts = {}) => {
   if (token && u.startsWith("https://api.github.com/")) headers.Authorization = `Bearer ${token}`;
   for (let attempt = 0; ; attempt++) {
     const res = await baseFetch(u, { ...opts, headers });
-    if ((res.status === 429 || res.status >= 500) && attempt < 3) {
-      await new Promise((r) => setTimeout(r, 2000 * (attempt + 1) ** 2));
+    if ((res.status === 429 || res.status >= 500) && attempt < 6) {
+      const after = Number(res.headers.get("retry-after"));
+      const wait = Math.min(120_000, after > 0 ? after * 1000 : 3000 * 2 ** attempt);
+      log(`  ${res.status} from ${new URL(u).host}, waiting ${Math.round(wait / 1000)} s`);
+      await new Promise((r) => setTimeout(r, wait));
       continue;
     }
     return res;
@@ -94,9 +97,14 @@ async function pool(items, n, fn) {
 }
 
 /** [path, name, description, keywords, purpose] for each file; trailing empty fields dropped. */
-async function readFiles(r, paths) {
+async function readFiles(r, paths, prevRows) {
   let failed = 0;
-  const rows = await pool(paths, 8, async (path) => {
+  const prevByPath = new Map((prevRows ?? []).map((f) => [f[0], f]));
+  // GitLab limits unauthenticated raw-file reads per minute: go slowly there.
+  const workers = r.host === "gitlab" ? 2 : 8;
+  const pause = r.host === "gitlab" ? 400 : 0;
+  const rows = await pool(paths, workers, async (path) => {
+    if (pause) await new Promise((res) => setTimeout(res, pause));
     const url = resolveSourceUrl(viewUrlFor(r, path)).fetchUrl;
     let row = [path];
     try {
@@ -108,6 +116,8 @@ async function readFiles(r, paths) {
       row = [path, sum.name ?? "", sum.description ?? "", (det.keywords ?? []).join(", "), clip(det.purpose) ?? ""];
     } catch {
       failed++;
+      // Keep what the last build read, rather than losing the description.
+      if (prevByPath.has(path)) row = prevByPath.get(path);
     }
     while (row.length > 1 && !row.at(-1)) row.pop();
     return row;
@@ -126,7 +136,8 @@ async function main() {
   for (const [host, search] of Object.entries(SEARCH)) {
     for (const topic of TOPICS) {
       try {
-        for (const r of await search(topic)) byId.set(idOf(r), { ...r, listed: "topic" });
+        // A token can make private repositories visible to the search: never index those.
+        for (const r of await search(topic)) if (!r.private) byId.set(idOf(r), { ...r, listed: "topic" });
       } catch (e) {
         problems.push(`${host} ${topic}: ${e.message}`);
         // Keep what the last build found, so a throttled search doesn't drop them.
@@ -142,6 +153,7 @@ async function main() {
     if (!link) { problems.push(`extra-repos.txt: cannot read "${line}"`); continue; }
     try {
       const r = await fetchRepo(link);
+      if (r.private) { problems.push(`${line}: private, not indexed`); continue; }
       if (!byId.has(idOf(r))) byId.set(idOf(r), { ...r, added: undefined, pinned: undefined, listed: "extra" });
     } catch (e) {
       problems.push(`${line}: ${e.message}`);
@@ -159,7 +171,8 @@ async function main() {
     if (!r.ref) { repos.push({ ...base, files: [] }); continue; } // empty repository
     const commit = await headCommit(r);
     const prev = prevById.get(idOf(r));
-    if (commit && prev?.commit === commit && prev.ref === r.ref) {
+    // Unchanged since the last build, and every file was read then: reuse it.
+    if (commit && prev?.commit === commit && prev.ref === r.ref && !prev.unread) {
       repos.push({ ...base, commit, files: prev.files });
       log(`  ${idOf(r)}: unchanged (${prev.files.length} files)`);
       continue;
@@ -167,8 +180,8 @@ async function main() {
     try {
       const all = await listRepoPaths(r);
       const paths = (r.dir ? all.filter((p) => p.startsWith(`${r.dir}/`)) : all).slice(0, MAX_FILES);
-      const { rows, failed } = await readFiles(r, paths);
-      repos.push({ ...base, commit, files: rows });
+      const { rows, failed } = await readFiles(r, paths, prev?.files);
+      repos.push({ ...base, commit, files: rows, unread: failed || undefined });
       log(`  ${idOf(r)}: ${rows.length} files${failed ? `, ${failed} unreadable` : ""}`);
     } catch (e) {
       problems.push(`${idOf(r)}: ${e.message}`);

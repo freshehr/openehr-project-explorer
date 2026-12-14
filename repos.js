@@ -8,6 +8,7 @@ export const fromGithub = (r) => ({
   host: "github", owner: r.owner.login, repo: r.name, ref: r.default_branch,
   url: r.html_url, description: r.description ?? "", topics: r.topics ?? [],
   stars: r.stargazers_count ?? 0, updated: r.pushed_at ?? r.updated_at, archived: r.archived,
+  private: r.private || undefined,
 });
 export const fromCodeberg = (r) => ({
   host: "codeberg", owner: r.owner.login, repo: r.name, ref: r.default_branch,
