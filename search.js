@@ -3,11 +3,11 @@
 // lists the templates and archetypes in each one, with the root node's
 // description and a link to view them in the viewer. Runs in the browser.
 
-import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-14.11";
-import { fileGroup, fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-14.11";
-import { cached, store, baseName, repoId, relTime, indexReady, indexed, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-14.11";
-import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-14.11";
-import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-14.11";
+import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-14.12";
+import { fileGroup, fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-14.12";
+import { cached, store, baseName, repoId, relTime, indexReady, indexed, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-14.12";
+import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-14.12";
+import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-14.12";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -174,7 +174,7 @@ function render() {
         <button type="button" class="repo-name" data-toggle-files aria-expanded="${wasOpen.has(repoId(r))}" title="Show the templates and archetypes"><span class="owner">${esc(r.owner)} /</span> ${esc(r.repo)}</button>
         <a class="host" href="${esc(r.url)}" target="_blank" rel="noopener" title="Open on ${esc(HOST_LABEL[r.host])}" aria-label="Open ${esc(r.owner)}/${esc(r.repo)} on ${esc(HOST_LABEL[r.host])}">${hostIcon(r.host, 18)}</a>
         ${r.added ? `<span class="chip added">added by link</span>` : ""}
-        ${r.listed === "extra" ? `<span class="chip" title="Listed in the explorer's data/extra-repos.txt, without the topics">listed</span>` : ""}
+        ${r.listed === "extra" ? `<span class="chip" title="Listed in the content index's extra-repos.txt, without the topics">listed</span>` : ""}
         ${r.archived ? `<span class="chip">archived</span>` : ""}
       </div>
       <span class="repo-meta"><a href="repo.html?repo=${encodeURIComponent(linkKey(r))}" title="Browse this repository's templates and archetypes beside the viewer">Browse</a> · <a href="${esc(r.readme ?? `${r.url}#readme`)}" target="_blank" rel="noopener">README</a>${r.stars != null ? ` · ★ ${r.stars}` : ""}${r.updated ? ` · updated ${esc(relTime(r.updated))}` : ""}${r.added ? ` · <button type="button" class="ghost" data-remove="${esc(repoId(r))}" title="Remove from this list">Remove</button>` : ""}</span>
@@ -194,7 +194,7 @@ function render() {
   if ($("file-filter").value.trim()) filterAllFiles();
 }
 
-/** Repositories the explorer lists by hand (data/extra-repos.txt), shown with the default topics. */
+/** Repositories the explorer lists by hand (the content index's extra-repos.txt), shown with the default topics. */
 function extraRepos() {
   if (state.topics.join(",") !== DEFAULT_TOPICS.join(",")) return [];
   return (state.index?.repos ?? []).filter((e) => e.listed === "extra");
