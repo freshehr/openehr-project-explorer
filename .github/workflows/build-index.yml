@@ -1,5 +1,5 @@
 # Rebuilds data/index.json, the search page's index of templates and archetypes,
-# every night and whenever the list of extra repositories or the build script changes.
+# every night, or when run by hand from the Actions tab.
 # Commits only when something changed; GitHub Pages then republishes the site.
 name: Build search index
 
@@ -7,12 +7,6 @@ on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - data/extra-repos.txt
-      - tools/build-index.mjs
-      - summary.js
 
 permissions:
   contents: write
