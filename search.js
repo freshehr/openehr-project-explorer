@@ -3,19 +3,17 @@
 // lists the templates and archetypes in each one, with the root node's
 // description and a link to view them in the viewer. Runs in the browser.
 
-import { listRepoPaths, viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-14.7";
-import { summarise, fileGroup, fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-14.7";
-import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-14.7";
-import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-14.7";
+import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-14.9";
+import { fileGroup, fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-14.9";
+import { cached, store, baseName, repoId, relTime, indexReady, indexed, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-14.9";
+import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-14.9";
+import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-14.9";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const CACHE_MS = 10 * 60 * 1000;
 const TOPIC_RE = /^[a-z0-9][a-z0-9-]{0,49}$/;
 const DEFAULT_TOPICS = ["openehr-content", "openehr-knowledge-resources"];
 const HOSTS = ["github", "gitlab", "codeberg"];
-// Descriptions are shown in the browser's language when a file has it.
-const LANG = (navigator.language || "en").split("-")[0].toLowerCase();
 
 const emptyRepos = () => Object.fromEntries(HOSTS.map((h) => [h, []]));
 const state = { topics: DEFAULT_TOPICS, repos: emptyRepos(), status: {}, stale: {}, added: [] };
@@ -25,19 +23,6 @@ const topicLink = (host, topic) => ({
   gitlab: `https://gitlab.com/explore/projects/topics/${encodeURIComponent(topic)}`,
   codeberg: `https://codeberg.org/explore/repos?q=${encodeURIComponent(topic)}&topic=1`,
 })[host];
-
-// ---------- Session cache ----------
-
-function cached(key) {
-  try {
-    const hit = JSON.parse(sessionStorage.getItem(key) ?? "null");
-    if (hit && Date.now() - hit.t < CACHE_MS) return hit.data;
-  } catch { /* storage unavailable */ }
-  return undefined;
-}
-function store(key, data) {
-  try { sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), data })); } catch { /* quota */ }
-}
 
 // ---------- Repository search ----------
 
@@ -133,29 +118,7 @@ async function load(host) {
 
 // ---------- Prebuilt index ----------
 
-// data/index.json, rebuilt nightly by tools/build-index.mjs: every template and
-// archetype in the topic repositories (and data/extra-repos.txt) with its name,
-// description, keywords and purpose, so lists and the file filter need no API calls.
-// Each file is [path, name, description, keywords, purpose] (trailing blanks dropped).
-const indexReady = fetch("data/index.json", { cache: "no-cache" })
-  .then((res) => (res.ok ? res.json() : undefined))
-  .catch(() => undefined)
-  .then((ix) => {
-    if (ix) {
-      state.index = ix;
-      state.indexById = new Map(ix.repos.map((e) => [repoId(e).toLowerCase(), e]));
-    }
-    return ix;
-  });
-
-/** The repository's files from the index, when the index covers its branch and folder. */
-function indexed(r) {
-  const e = state.indexById?.get(repoId(r).toLowerCase());
-  if (!e || !r.ref || (r.pinned && r.ref !== e.ref)) return undefined;
-  if (e.dir && !(r.dir && (r.dir === e.dir || r.dir.startsWith(`${e.dir}/`)))) return undefined;
-  const files = r.dir ? e.files.filter((f) => f[0].startsWith(`${r.dir}/`)) : e.files;
-  return { ...e, files };
-}
+indexReady.then((ix) => { state.index = ix; });
 
 /** Text the file filter matches for an indexed file (same fields as a row on screen, plus keywords and purpose). */
 const indexHay = (f) => `${f[0]} ${baseName(f[0])} ${f[1] ?? ""} ${rmTypeOf(f[0]) ?? f[5] ?? ""} ${fileFormat(f[0])} ${f[2] ?? ""} ${f[3] ?? ""} ${f[4] ?? ""}`.toLowerCase();
@@ -181,23 +144,12 @@ function renderTopicLinks() {
     `<a href="${esc(topicLink(h, t))}" target="_blank" rel="noopener">#${esc(t)}</a>`).join(", ")}</span></span>`).join("");
 }
 
-function relTime(iso) {
-  if (!iso) return "";
-  const days = Math.floor((Date.now() - Date.parse(iso)) / 86400000);
-  if (days < 1) return "today";
-  if (days < 2) return "yesterday";
-  if (days < 60) return `${days} days ago`;
-  if (days < 730) return `${Math.round(days / 30)} months ago`;
-  return `${Math.round(days / 365)} years ago`;
-}
-
 function matches(r, q) {
   if (!q) return true;
   const hay = `${r.owner}/${r.repo} ${r.description} ${r.topics.join(" ")}`.toLowerCase();
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }
 
-const repoId = (r) => `${r.host}:${r.owner}/${r.repo}`;
 
 function render() {
   const q = $("filter").value.trim();
@@ -225,7 +177,7 @@ function render() {
         ${r.listed === "extra" ? `<span class="chip" title="Listed in the explorer's data/extra-repos.txt, without the topics">listed</span>` : ""}
         ${r.archived ? `<span class="chip">archived</span>` : ""}
       </div>
-      <span class="repo-meta"><a href="${esc(r.readme ?? `${r.url}#readme`)}" target="_blank" rel="noopener">README</a>${r.stars != null ? ` · ★ ${r.stars}` : ""}${r.updated ? ` · updated ${esc(relTime(r.updated))}` : ""}${r.added ? ` · <button type="button" class="ghost" data-remove="${esc(repoId(r))}" title="Remove from this list">Remove</button>` : ""}</span>
+      <span class="repo-meta"><a href="repo.html?repo=${encodeURIComponent(linkKey(r))}" title="Browse this repository's templates and archetypes beside the viewer">Browse</a> · <a href="${esc(r.readme ?? `${r.url}#readme`)}" target="_blank" rel="noopener">README</a>${r.stars != null ? ` · ★ ${r.stars}` : ""}${r.updated ? ` · updated ${esc(relTime(r.updated))}` : ""}${r.added ? ` · <button type="button" class="ghost" data-remove="${esc(repoId(r))}" title="Remove from this list">Remove</button>` : ""}</span>
       ${r.description.trim()
         ? `<p class="repo-desc">${esc(r.description)}</p>`
         : `<p class="repo-desc missing">No description on ${HOST_LABEL[r.host]}.</p>`}
@@ -251,7 +203,6 @@ function extraRepos() {
 // ---------- Rendering: files in a repository ----------
 
 const repoById = (id) => [...state.added, ...HOSTS.flatMap((h) => state.repos[h]), ...extraRepos()].find((r) => repoId(r) === id);
-const baseName = (p) => p.split("/").pop().replace(/\.(adls?|oet|opt|t\.json)$/i, "");
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** A file's row; `info` is its entry from the index, if the list came from there. */
@@ -291,33 +242,21 @@ async function showFiles(details) {
     return;
   }
   try {
-    await indexReady;
-    const ix = details.dataset.live ? undefined : indexed(r);
-    let paths, infoFor;
-    if (ix) {
-      const byPath = new Map(ix.files.map((f) => [f[0], f]));
-      paths = [...byPath.keys()];
-      infoFor = (p) => byPath.get(p);
-    } else {
-      const all = await listRepoPaths({ host: r.host, owner: r.owner, repo: r.repo, ref: r.ref });
-      paths = r.dir ? all.filter((p) => p.startsWith(`${r.dir}/`)) : all;
-    }
+    const { paths, infoFor, fromIndex: ix } = await repoFiles(r, { live: !!details.dataset.live });
     const where = `<code>${esc(r.ref)}</code>${r.dir ? ` in <code>${esc(r.dir)}/</code>` : ""}`
       + (ix ? ` · from the index, built ${esc(relTime(state.index.built))} · <button type="button" class="ghost" data-live title="List the files on ${esc(HOST_LABEL[r.host])} now and read each one">Read live</button>` : "");
     if (!paths.length) {
       body.innerHTML = `<p class="files-note">No .adl, .adls, .oet, .opt or .t.json files on ${where}.</p>`;
       return;
     }
-    const templates = paths.filter((p) => fileGroup(p) === "template").sort((a, b) => baseName(a).localeCompare(baseName(b)));
-    const archetypes = paths.filter((p) => fileGroup(p) === "archetype")
-      .sort((a, b) => (rmTypeOf(a) ?? "").localeCompare(rmTypeOf(b) ?? "") || baseName(a).localeCompare(baseName(b)));
+    const { templates, archetypes } = groupPaths(paths);
     details.querySelector("summary").textContent =
       `Templates and archetypes: ${plural(templates.length, "template", "templates")}, ${plural(archetypes.length, "archetype", "archetypes")}`;
     body.innerHTML = `<p class="files-note">On ${where}</p>`
       + fileGroupHtml(r, "template", templates, infoFor) + fileGroupHtml(r, "archetype", archetypes, infoFor)
       + `<p class="files-note f-nomatch" hidden>No templates or archetypes match the filter.</p>`;
     filterFiles(body, $("file-filter").value);
-    for (const li of body.querySelectorAll("li[data-src]")) observer.observe(li);
+    watchRows(body);
   } catch (e) {
     delete details.dataset.loaded;
     body.innerHTML = `<p class="files-note">${esc(e.message)}</p>`;
@@ -381,75 +320,6 @@ function filterFiles(body, text) {
     any ||= shown > 0;
   }
   body.querySelector(".f-nomatch").hidden = any;
-}
-
-// Each file is fetched only when its row scrolls into view, a few at a time.
-const observer = new IntersectionObserver((entries) => {
-  for (const e of entries) {
-    if (!e.isIntersecting) continue;
-    observer.unobserve(e.target);
-    enqueue(e.target);
-  }
-}, { rootMargin: "200px" });
-
-const queue = [];
-let running = 0;
-function enqueue(li) {
-  queue.push(li);
-  pump();
-}
-function pump() {
-  while (running < 6 && queue.length) {
-    const li = queue.shift();
-    running++;
-    describe(li).finally(() => { running--; pump(); });
-  }
-}
-
-// When a host answers 429, stop reading files from it for a while instead of
-// adding to the limit (GitLab then blocks the whole network for up to an hour).
-const pausedUntil = {};
-const PAUSE_MS = 10 * 60 * 1000;
-const pausedNote = (host) => `Description paused: ${HOST_LABEL[host]} is limiting requests from your network. Reopen the list later to try again.`;
-
-async function describe(li) {
-  const { src, path, host } = li.dataset;
-  const key = `oc-sum2:${LANG}:${src}`;
-  let sum = cached(key);
-  if (!sum && Date.now() < (pausedUntil[host] ?? 0)) {
-    sum = { paused: true };
-  } else if (!sum) {
-    try {
-      const res = await fetch(src);
-      if (res.status === 429) {
-        pausedUntil[host] = Date.now() + PAUSE_MS;
-        sum = { paused: true };
-      } else {
-        if (!res.ok) throw new Error(`${res.status}`);
-        sum = summarise(path, await res.text(), LANG);
-        store(key, sum);
-      }
-    } catch {
-      sum = { failed: true };
-    }
-  }
-  const desc = li.querySelector(".f-desc");
-  desc.classList.remove("pending");
-  desc.textContent = sum.paused ? pausedNote(host) : sum.failed ? "Could not read the file." : sum.description ?? "No description.";
-  desc.classList.toggle("missing", !!(sum.paused || sum.failed) || !sum.description);
-  if (sum.paused) {
-    // Let the row try again the next time the list is opened.
-    li.closest("details")?.removeAttribute("data-loaded");
-    return;
-  }
-  if (sum.rmType && fileGroup(path) === "template") li.querySelector(".f-rm").innerHTML = rmLozenge(sum.rmType);
-  if (sum.name) {
-    const a = li.querySelector(".f-name");
-    if (sum.name !== a.textContent) {
-      a.title = baseName(path);
-      a.textContent = sum.name;
-    }
-  }
 }
 
 // ---------- Wiring ----------

@@ -1,9 +1,10 @@
 import * as lib from "./vendor/ehrtslib-0.21.0-parser.min.js";
-import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, splitTerm } from "./model.js?v=2026-12-14.7";
-import { templateKind } from "./template.js?v=2026-12-14.7";
-import { hostIcon } from "./hosts.js?v=2026-12-14.7";
-import { rmLozenge } from "./summary.js?v=2026-12-14.7";
-import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-14.7";
+import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, splitTerm } from "./model.js?v=2026-12-14.9";
+import { templateKind } from "./template.js?v=2026-12-14.9";
+import { hostIcon } from "./hosts.js?v=2026-12-14.9";
+import { rmLozenge } from "./summary.js?v=2026-12-14.9";
+import { linkKey } from "./repos.js?v=2026-12-14.9";
+import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-14.9";
 
 const MARKMAP_URL = "https://cdn.jsdelivr.net/npm/markmap-view@0.18.13/+esm";
 // The full ehrtslib bundle (template flattening, Web Template) is only loaded for templates.
@@ -39,7 +40,7 @@ async function openDocument(text, src, localFiles = []) {
   try {
     if (kind) {
       showStatus("Loading template tools…");
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.7")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.9")]);
       doc = await T.loadTemplate(core, { src, text, localFiles, onProgress: (m) => showStatus(esc(m)) });
     } else {
       doc = archetypeDoc(text);
@@ -151,6 +152,13 @@ function renderHead(r, doc) {
   const link = $("#source-link");
   if (state.source?.viewUrl) { link.href = state.source.viewUrl; link.hidden = false; link.innerHTML = sourceLabel(state.source); }
   else { link.hidden = true; }
+  const repoLink = $("#repo-link");
+  const src = state.source;
+  repoLink.hidden = !(src?.host && src.owner && src.repo && src.ref);
+  if (!repoLink.hidden) {
+    const key = linkKey({ host: src.host, owner: src.owner, repo: src.repo, ref: src.ref, pinned: true });
+    repoLink.href = `repo.html?repo=${encodeURIComponent(key)}${src.path ? `&file=${encodeURIComponent(src.path)}` : ""}`;
+  }
   $("#author").textContent = [m.author?.name, m.author?.organisation].filter(Boolean).join(", ");
   $("#root-bindings").innerHTML = bindingsHtml(r.tree.bindings);
   $("#concept-desc").textContent = r.tree.description ?? "";
@@ -550,12 +558,12 @@ async function downloadFileSet() {
       set = { files: doc.files, unresolved: doc.unresolved ?? [] };
     }
     if (!set) {
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.7")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.9")]);
       set = await T.collectFileSet(core, { src, text: state.rootText, localFiles: state.localFiles ?? [], onProgress: (m) => (btn.textContent = m) });
     }
     state.fileSet = set;
     btn.textContent = "Zipping…";
-    const { makeZip } = await import("./zip.js?v=2026-12-14.7");
+    const { makeZip } = await import("./zip.js?v=2026-12-14.9");
     const used = new Set();
     const entries = set.files.map((f) => {
       const folder = /\.adls?$/i.test(f.name) ? "archetypes" : "templates";
@@ -747,6 +755,8 @@ $("#src-copy").addEventListener("click", async (e) => {
 
 // Initial load from the query string.
 const params = new URLSearchParams(location.search);
+// Shown inside the repository view: no page header or footer.
+if (params.get("embed") === "1") document.documentElement.classList.add("embed");
 state.language = params.get("lang");
 state.view = VIEWS.includes(params.get("view")) ? params.get("view") : "tree";
 if (params.get("technical") === "1" || params.get("paths")) { $("#show-paths").checked = true; $("#tree").classList.add("show-paths"); $("#path-style-box").hidden = false; }

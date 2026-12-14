@@ -393,3 +393,8 @@ button.small { font-size: 12px; padding: 2px 9px; }
 .mm-arch { font-family: var(--mono); font-size: .8em; opacity: .6; }
 .mm-one { font-size: .92em; }
 .files li.missing.optional { color: var(--muted); }
+
+/* Inside the repository view's frame: no page header or footer */
+.embed .bar, .embed footer, .embed #repo-link { display: none; }
+.embed main { max-width: none; padding-top: 14px; }
+.embed .toolbar { top: 0; }
