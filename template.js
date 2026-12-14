@@ -4,8 +4,8 @@
 // same repository (and, failing that, from the openEHR CKM mirror) and the
 // whole set is flattened in the browser with ehrtslib.
 
-import { prepareAdl, toPlain, v, buildMeta, fromWebTemplate, resolveSourceUrl, adlComments, adlArchetypeId, gitlabProjectId, gitlabRawUrl, bindingIndex, parseBinding, mergeBindings, archetypeSlots, TermLookup } from "./model.js?v=2026-12-14.9";
-import { parseOet, buildOetView, oetMeta } from "./oet.js?v=2026-12-14.9";
+import { prepareAdl, toPlain, v, buildMeta, fromWebTemplate, resolveSourceUrl, adlComments, adlArchetypeId, gitlabProjectId, gitlabRawUrl, bindingIndex, parseBinding, mergeBindings, archetypeSlots, TermLookup } from "./model.js?v=2026-12-14.10";
+import { parseOet, buildOetView, oetMeta } from "./oet.js?v=2026-12-14.10";
 
 /** Where archetypes not found in the template's own repository are looked up. */
 export const FALLBACK_REPOS = [
@@ -876,6 +876,17 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
   const ordinals = ordinalIndex(plainOpt);
   const terms = termLookup(plainOpt);
   const scopes = nodeScopes(plainOpt);
+  const rootCode = v(plainOpt.definition?._node_id) ?? v(plainOpt.definition?.node_id);
+  // A .t.json root is usually a specialised node (at0000.1) whose own term the
+  // flattened template does not keep: read it from the source file.
+  const srcRootTerm = (() => {
+    if (kind !== "t.json") return () => undefined;
+    let src;
+    try { src = JSON.parse(text); } catch { return () => undefined; }
+    const code = src?.definition?.nodeId;
+    const defs = src?.terminology?.termDefinitions ?? {};
+    return (lang) => (defs[lang]?.[code] ?? Object.values(defs).find((d) => d?.[code])?.[code]);
+  })();
   const commentFor = commentIndex(lib, kind, collected.files, text);
   const bindingFor = bindingIndexFor(lib, kind, collected.files, text);
   const slotsFor = slotIndexFor(lib, kind, collected.files, text);
@@ -905,6 +916,12 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
       addComments(tree, scopes, commentFor, lang);
       addBindings(tree, scopes, bindingFor);
       addSlotGroups(tree, slotsFor, lang);
+      // The root's name is its own term (e.g. at0000.1 in a specialised template), which
+      // the Web Template can lose to the parent archetype's at0000 text.
+      const rootTerm = srcRootTerm(lang) ?? terms(scopes.get(""), rootCode, lang);
+      if (rootTerm?.text) tree.label = rootTerm.text;
+      if (rootTerm?.description) tree.description = rootTerm.description;
+      tree.archetypeId ??= scopes.get("");
       const meta = buildMeta(plainOpt, lang);
       meta.archetypeId = wt.templateId ?? v(plainOpt.template_id) ?? meta.archetypeId;
       meta.kind = kind;
