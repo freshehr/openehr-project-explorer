@@ -3,11 +3,11 @@
 // repo.html?repo=github.com/owner/repo[/tree/<branch>/<folder>]&file=<path>.
 
 import { esc } from "./vendor/openehr-elements-0.2.0/index.js";
-import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-22.1";
-import { fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-22.1";
-import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-22.1";
-import { parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-22.1";
-import { baseName, relTime, indexReady, indexEntry, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-22.1";
+import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-22.2";
+import { fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-22.2";
+import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-22.2";
+import { parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-22.2";
+import { baseName, relTime, indexReady, indexEntry, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-22.2";
 
 const $ = (id) => document.getElementById(id);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

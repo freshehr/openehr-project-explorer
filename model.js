@@ -4,7 +4,7 @@
 // No DOM here, so it runs in the browser and in Node alike.
 
 import { esc } from "./vendor/openehr-elements-0.2.0/rm.js";
-import { OPENEHR_TERMS } from "./openehr-terminology.js?v=2026-12-22.1";
+import { OPENEHR_TERMS } from "./openehr-terminology.js?v=2026-12-22.2";
 /** RM structures that add nesting but no clinical meaning: their items are lifted up. */
 const STRUCTURAL = new Set(["ITEM_TREE", "ITEM_LIST", "ITEM_SINGLE", "ITEM_TABLE", "HISTORY"]);
 
@@ -543,20 +543,23 @@ export function languagesOf(arch) {
 }
 
 /**
- * Prepare ADL text for ehrtslib v0.21:
+ * Prepare ADL text for ehrtslib v0.23:
  * - normalise line endings;
  * - rewrite ADL 1.4 ordinal/scale shorthand (`1|[local::at0010],` lines), which
  *   its 1.4→2 converter passes through but its ADL 2 parser rejects, into the
- *   ADL 2 tuple form it does read. Real-valued items become DV_SCALE.
+ *   ADL 2 tuple form it does read. Real-valued items become DV_SCALE;
+ * - give `use_node ITEM_TREE /…/items[at0003]` its target's node id, which ADL 1.4
+ *   leaves out and v0.23 insists on (fixed in v0.24).
  */
 export function prepareAdl(text) {
   const item = String.raw`[ \t]*(-?\d+(?:\.\d+)?)\|\[([\w.\-]+)::([\w.\-]+)\][ \t]*(?:,|;[ \t]*-?\d+(?:\.\d+)?)?[ \t]*(?:--[^\n]*)?\n`;
   const block = new RegExp(`^([ \\t]*)(?=-?\\d)(?:${item})+`, "gm");
   return String(text)
     .replace(/\r\n?/g, "\n")
-    // `|>-10.0..<10.0|` loses its minus sign in v0.21's interval reader; `|> -10.0..` does not.
+    // `|>-10.0..<10.0|` loses its minus sign in ehrtslib's interval reader; `|> -10.0..` does not.
     .replace(/\|(>=|<=|>|<)-(?=\d)/g, "|$1 -")
     .replace(/\.\.(<=|<)-(?=\d)/g, "..$1 -")
+    .replace(/^([ \t]*use_node[ \t]+[A-Z_]+)([ \t]+\/\S*(\[[\w.\-]+\])[ \t]*(?:--[^\n]*)?)$/gm, "$1$3$2")
     .replace(block, (whole, ind) => {
       const items = [...whole.matchAll(/(-?\d+(?:\.\d+)?)\|\[([\w.\-]+)::([\w.\-]+)\]/g)];
       const isScale = items.some((m) => m[1].includes("."));
@@ -626,7 +629,7 @@ export function toAdl2(lib, text) {
 }
 
 // ---------- Comments ----------
-// ehrtslib 0.21 drops term comments when it parses ADL (1.4 or 2), so they are read
+// ehrtslib (still in 0.23) drops term comments when it parses ADL (1.4 or 2), so they are read
 // from the term_definitions section of the source text.
 
 /** ADL text → { language: { code: comment } }. */
