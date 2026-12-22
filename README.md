@@ -36,6 +36,9 @@ Example:
   *activities* and *ism_transition* show as headings in the tree and mind map, for
   templates too (the Web Template leaves them out, so they are put back from the paths).
   Untick *RM groups* to hide them and list their contents directly (`groups=0` in the link).
+- **Unfilled slots:** slots a `.t.json` or `.oet` template leaves unfilled are hidden, as in
+  an operational template. Tick *Unfilled slots* to show them, with the archetypes each
+  allows, in the tree and mind map (`slots=1` in the link). An archetype's own slots always show.
 - **Term bindings:** SNOMED CT, LOINC and other bindings show as linked codes in the
   *Data item* column under the node they bind (the root archetype's under its id in
   the header). A coded value's bindings sit after it in *Allowed values*, folded behind a
@@ -166,6 +169,10 @@ Workarounds for ehrtslib 0.23 (worth reporting upstream):
 - `flattenToOperationalTemplate` brings back data types a template has removed from an
   element, and keeps excluded nodes and the originals of nodes the template redefines;
   the page removes them (`narrowDataTypes` and `mergeSpecialisedNodes` in `template.js`).
+- It also keeps the slots a template leaves unfilled, which an operational template does
+  not have; the page takes them out (`takeOutUnfilledSlots`) unless *Unfilled slots* is ticked.
+- It drops the include/exclude rules of slots declared in a `.t.json` itself; they are read
+  from the JSON (`slotRulesFor`).
 - The Web Template has no labels/values for `DV_ORDINAL` and no inputs for
   `DV_SCALE`; these are filled from the operational template.
 - The OET compiler can't fill slots that have no node id (e.g. `COMPOSITION.content`),

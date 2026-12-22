@@ -4,7 +4,7 @@
 // No DOM here, so it runs in the browser and in Node alike.
 
 import { esc } from "./vendor/openehr-elements-0.2.0/rm.js";
-import { OPENEHR_TERMS } from "./openehr-terminology.js?v=2026-12-22.2";
+import { OPENEHR_TERMS } from "./openehr-terminology.js?v=2026-12-22.5";
 /** RM structures that add nesting but no clinical meaning: their items are lifted up. */
 const STRUCTURAL = new Set(["ITEM_TREE", "ITEM_LIST", "ITEM_SINGLE", "ITEM_TABLE", "HISTORY"]);
 
@@ -360,6 +360,22 @@ function isSlot(o) {
   return Array.isArray(o?.includes) || Array.isArray(o?.excludes) || /SLOT/.test(o?.constructor?.name ?? "");
 }
 
+/** What a slot allows, readable: { includes: [], excludes: [] }. */
+export function slotPatterns(o) {
+  const read = (list) => (list ?? []).flatMap((x) => cleanSlotPattern(v(x?.constraint?._pattern) ?? v(x?.constraint?.pattern) ?? v(x?.expression)));
+  return { includes: read(o.includes), excludes: read(o.excludes) };
+}
+
+/** A copy of a view tree without its slots, nor the containers and groups that held nothing else. */
+export function withoutSlots(n) {
+  const children = (n.children ?? []).flatMap((c) => {
+    if (c.slot) return [];
+    const kept = withoutSlots(c);
+    return c.children?.length && !kept.children.length && !c.archetypeId ? [] : [kept];
+  });
+  return { ...n, children };
+}
+
 /**
  * The archetype slots (allow_archetype) an archetype's definition declares:
  * [{ path, code, attribute, includes: [regex source], excludes: [regex source], occurrences }].
@@ -449,10 +465,7 @@ function visit(o, path, terms) {
 
   if (isSlot(o)) {
     const node = makeNode(o, path, terms);
-    node.slot = {
-      includes: (o.includes ?? []).flatMap((x) => cleanSlotPattern(v(x?.constraint?._pattern) ?? v(x?.constraint?.pattern) ?? v(x?.expression))),
-      excludes: (o.excludes ?? []).flatMap((x) => cleanSlotPattern(v(x?.constraint?._pattern) ?? v(x?.constraint?.pattern) ?? v(x?.expression))),
-    };
+    node.slot = slotPatterns(o);
     if (!terms.get(id)) node.label = `${type} slot`;
     return [node];
   }

@@ -4,8 +4,8 @@
 // same repository (and, failing that, from the openEHR CKM mirror) and the
 // whole set is flattened in the browser with ehrtslib.
 
-import { prepareAdl, toPlain, v, buildMeta, fromWebTemplate, resolveSourceUrl, adlComments, adlArchetypeId, gitlabProjectId, gitlabRawUrl, bindingIndex, parseBinding, mergeBindings, archetypeSlots, TermLookup } from "./model.js?v=2026-12-22.2";
-import { parseOet, buildOetView, oetMeta } from "./oet.js?v=2026-12-22.2";
+import { prepareAdl, toPlain, v, buildMeta, fromWebTemplate, resolveSourceUrl, adlComments, adlArchetypeId, gitlabProjectId, gitlabRawUrl, bindingIndex, parseBinding, mergeBindings, archetypeSlots, slotPatterns, withoutSlots, TermLookup } from "./model.js?v=2026-12-22.5";
+import { parseOet, buildOetView, oetMeta } from "./oet.js?v=2026-12-22.5";
 
 /** Where archetypes not found in the template's own repository are looked up. */
 export const FALLBACK_REPOS = [
@@ -398,6 +398,103 @@ function mergeSpecialisedNodes(obj) {
     attr.children = kids.filter((c) => !dropped.has(c) && !isExcluded(c));
     for (const c of attr.children) mergeSpecialisedNodes(c);
   }
+}
+
+/**
+ * What the slots of a .t.json allow: (scope, code) → { includes, excludes }. ehrtslib drops the
+ * include and exclude rules of slots the template (or an overlay) declares itself, so they are
+ * read from the JSON; other slots are looked up in their source archetype.
+ */
+function slotRulesFor(text, slotsFor) {
+  const own = new Map();
+  const rules = (list) => (list ?? []).map((a) => {
+    const pattern = a?.expression?.rightOperand?.item?.constraint?.[0] ?? /\{(\/.*\/)\}/.exec(a?.stringExpression ?? "")?.[1];
+    return { expression: pattern?.replace(/^\/|\/$/g, "") };
+  });
+  const walk = (o, scope) => {
+    if (!o || typeof o !== "object") return;
+    scope = o.archetypeId?.value ?? (typeof o.archetypeId === "string" ? o.archetypeId : scope);
+    if (o["@type"] === "ARCHETYPE_SLOT") {
+      own.set(`${scopeKey(scope)} ${o.nodeId}`, slotPatterns({ includes: rules(o.includes), excludes: rules(o.excludes) }));
+    }
+    for (const x of Array.isArray(o) ? o : Object.values(o)) walk(x, scope);
+  };
+  try { walk(JSON.parse(text)); } catch { /* not JSON */ }
+  return (scope, code) => {
+    const hit = own.get(`${scopeKey(scope)} ${code}`);
+    if (hit) return hit;
+    const slots = slotsFor(scope);
+    for (let c = code; c; c = redefinedCode(c)) {
+      const src = slots.find((x) => x.code === c);
+      if (src) return slotPatterns({ includes: src.includes.map((expression) => ({ expression })), excludes: src.excludes.map((expression) => ({ expression })) });
+    }
+    return undefined;
+  };
+}
+
+/**
+ * Take out the slots a template leaves unfilled: flattening keeps them, but an operational
+ * template has none. An archetype filling a slot is an archetype root, not a slot, so it stays
+ * even when its archetype could not be found. A container or attribute holding nothing but
+ * unfilled slots goes with them. Changes `definition` in place; returns
+ * { slots: path → slot, withSlots(fn) }, where withSlots runs `fn` with the slots back in.
+ */
+function takeOutUnfilledSlots(definition, rootScope, rulesFor) {
+  const slots = new Map();
+  const edits = []; // [object, key, with slots, without]
+  const set = (o, key, kept) => { edits.push([o, key, o[key], kept]); o[key] = kept; };
+  const walk = (obj, path, scope) => {
+    if (!obj?.attributes) return;
+    scope = v(obj.term_archetype_scope) ?? v(obj._term_archetype_scope) ?? scope;
+    set(obj, "attributes", obj.attributes.filter((attr) => {
+      const kids = attr.children ?? [];
+      if (!kids.length) return true;
+      set(attr, "children", kids.filter((c) => {
+        const code = nodeCode(c);
+        const cpath = `${path}/${attrName(attr)}${code ? `[${code}]` : ""}`;
+        if (isSlot(c) && !isArchetypeRoot(c)) {
+          const own = slotPatterns(c);
+          slots.set(cpath, own.includes.length || own.excludes.length ? own : rulesFor(v(c.term_archetype_scope) ?? scope, code) ?? own);
+          return false;
+        }
+        const had = (c.attributes ?? []).length;
+        walk(c, cpath, scope);
+        return isArchetypeRoot(c) || !had || c.attributes.length > 0;
+      }));
+      return attr.children.length > 0;
+    }));
+  };
+  walk(definition, "", rootScope);
+  return {
+    slots,
+    withSlots(fn) {
+      for (const [o, key, all] of edits) o[key] = all;
+      try { return fn(); } finally { for (const [o, key, , kept] of edits) o[key] = kept; }
+    },
+  };
+}
+
+/**
+ * Mark the unfilled slots in a view tree built with them (the Web Template shows them as empty
+ * nodes), and give the other nodes the Web Template paths they have without the slots, which
+ * would otherwise change the numbering of same-named nodes. `plain` is the tree without slots.
+ */
+function markSlots(tree, slots, plain) {
+  const paths = new Map();
+  const collect = (n) => {
+    const p = normPath(n.path);
+    paths.set(p, [...(paths.get(p) ?? []), n.wtPath]);
+    (n.children ?? []).forEach(collect);
+  };
+  collect(plain);
+  const walk = (n) => {
+    const p = normPath(n.path);
+    const slot = !n.children?.length && slots.get(p);
+    if (slot) n.slot = slot;
+    n.wtPath = slot ? undefined : paths.get(p)?.shift();
+    (n.children ?? []).forEach(walk);
+  };
+  walk(tree);
 }
 
 const nodeCode = (o) => v(o?._node_id) ?? v(o?.node_id);
@@ -874,12 +971,13 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
       kind, languages, files,
       unresolved: collected.unresolved,
       warnings: quiet([...collected.warnings, ...first.warnings]),
-      view(language) {
+      view(language, { showSlots = false } = {}) {
         const lang = languages.includes(language) ? language : languages[0];
         if (!cache.has(lang)) cache.set(lang, build(lang));
         const meta = oetMeta(oet);
         meta.kind = kind;
-        return { tree: cache.get(lang).tree, meta, language: lang, languages, detectedVersion: kind };
+        const { tree } = cache.get(lang);
+        return { tree: showSlots || !tree ? tree : withoutSlots(tree), meta, language: lang, languages, detectedVersion: kind };
       },
     };
   }
@@ -906,6 +1004,8 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
   const bindingFor = bindingIndexFor(lib, kind, collected.files, text);
   const slotsFor = slotIndexFor(lib, kind, collected.files, text);
   const wtCache = new Map();
+  // After everything above has read the whole definition, slots included.
+  const unfilled = kind === "t.json" ? takeOutUnfilledSlots(opt.definition, scopes.get(""), slotRulesFor(text, slotsFor)) : null;
 
   return {
     kind,
@@ -913,12 +1013,11 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
     files,
     unresolved: collected.unresolved,
     warnings: quiet([...collected.warnings, ...warnings]),
-    view(language, { showContext = false } = {}) {
+    view(language, { showContext = false, showSlots = false } = {}) {
       const lang = languages.includes(language) ? language : languages[0];
-      if (!wtCache.has(lang)) {
-        wtCache.set(lang, lib.serialization.buildWebTemplate(opt, { languages: [lang, ...languages.filter((l) => l !== lang)] }));
-      }
-      const wt = wtCache.get(lang);
+      const build = () => lib.serialization.buildWebTemplate(opt, { languages: [lang, ...languages.filter((l) => l !== lang)] });
+      const cached = (key, make) => { if (!wtCache.has(key)) wtCache.set(key, make()); return wtCache.get(key); };
+      const wt = cached(lang, build);
       const ordinalsFor = (n) => {
         const hit = ordinals.get(normPath(n.aqlPath));
         if (!hit) return null;
@@ -927,13 +1026,21 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
           return { value: it.value, code: it.code, text: t?.text ?? it.code, description: t?.description };
         });
       };
-      const tree = fromWebTemplate(wt, { language: lang, showContext, ordinalsFor });
+      const treeOf = (w) => fromWebTemplate(w, { language: lang, showContext, ordinalsFor });
+      let tree = treeOf(wt);
+      if (showSlots && unfilled?.slots.size) {
+        const plain = tree;
+        tree = treeOf(cached(`${lang} slots`, () => unfilled.withSlots(build)));
+        markSlots(tree, unfilled.slots, plain);
+      }
       addComments(tree, scopes, commentFor, lang);
       addBindings(tree, scopes, bindingFor);
       addSlotGroups(tree, slotsFor, lang);
       // The root's name is its own term (e.g. at0000.1 in a specialised template), which
       // the Web Template can lose to the parent archetype's at0000 text.
-      const rootTerm = srcRootTerm(lang) ?? terms(scopes.get(""), rootCode, lang);
+      // A .t.json that doesn't rename its root has no term for it, and the merged terms can't be
+      // used instead: every embedded overlay has an at0000.1 too. The Web Template's name is right.
+      const rootTerm = srcRootTerm(lang) ?? (kind === "t.json" ? undefined : terms(scopes.get(""), rootCode, lang));
       if (rootTerm?.text) tree.label = rootTerm.text;
       if (rootTerm?.description) tree.description = rootTerm.description;
       tree.archetypeId ??= scopes.get("");
