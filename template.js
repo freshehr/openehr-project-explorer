@@ -4,8 +4,8 @@
 // same repository (and, failing that, from the openEHR CKM mirror) and the
 // whole set is flattened in the browser with ehrtslib.
 
-import { prepareAdl, toPlain, v, buildMeta, fromWebTemplate, resolveSourceUrl, adlComments, adlArchetypeId, gitlabProjectId, gitlabRawUrl, bindingIndex, parseBinding, mergeBindings, archetypeSlots, TermLookup } from "./model.js?v=2026-12-14.14";
-import { parseOet, buildOetView, oetMeta } from "./oet.js?v=2026-12-14.14";
+import { prepareAdl, toPlain, v, buildMeta, fromWebTemplate, resolveSourceUrl, adlComments, adlArchetypeId, gitlabProjectId, gitlabRawUrl, bindingIndex, parseBinding, mergeBindings, archetypeSlots, TermLookup } from "./model.js?v=2026-12-22.2";
+import { parseOet, buildOetView, oetMeta } from "./oet.js?v=2026-12-22.2";
 
 /** Where archetypes not found in the template's own repository are looked up. */
 export const FALLBACK_REPOS = [
@@ -305,17 +305,41 @@ async function collectFiles(lib, root, localFiles, onProgress) {
 // ---------- Flattening ----------
 
 /**
- * ehrtslib v0.21's flattenToOperationalTemplate does not merge a template's own
- * definition with its parent archetype (only its slots), so a differential
- * Archetype Designer template loses every node it doesn't mention. Merge first.
+ * Keep only the data types a template allows. ehrtslib 0.22+ merges a template with its
+ * parent archetype, but where the template narrows an element from several types to fewer
+ * (DV_TEXT or DV_IDENTIFIER → DV_IDENTIFIER) the archetype's other types come back.
+ * Walks the flattened definition beside the template's own (and, inside a filled slot, the
+ * overlay's). Changes `flat` in place.
  */
-function specialiseAgainstParent(lib, tpl, repository) {
-  const parentId = tpl.parent_archetype_id?.value;
-  const parent = parentId && repository.resolve(parentId);
-  if (!parent?.definition || !tpl.definition) return;
-  const parentFlat = lib.amUtil.flattenArchetypeDefinition(parent, repository, []) ?? parent.definition;
-  tpl.definition = lib.amUtil.specializeComplexObject(parentFlat, tpl.definition);
+function narrowDataTypes(flat, source, repository) {
+  for (const sa of source?.attributes ?? []) {
+    const name = attrName(sa);
+    const fa = (flat?.attributes ?? []).find((a) => attrName(a) === name);
+    if (!fa) continue;
+    const kids = sa.children ?? [];
+    // A single value (an ELEMENT's value): its alternatives are data types, with no node codes.
+    const isValue = name === "value" && kids.length && kids.every((c) => /^(DV_|CODE_PHRASE$)/.test(rmTypeName(c)));
+    if (isValue) {
+      const allowed = new Set(kids.map(rmTypeName));
+      const kept = (fa.children ?? []).filter((c) => allowed.has(rmTypeName(c)));
+      if (kept.length) fa.children = kept;
+      continue;
+    }
+    for (const sc of kids) {
+      const code = nodeCode(sc);
+      // EVENT_CONTEXT and the like have no code: matched by class.
+      const fc = (fa.children ?? []).find((c) => (code ? nodeCode(c) === code : !nodeCode(c) && rmTypeName(c) === rmTypeName(sc)));
+      if (!fc) continue;
+      const ref = v(sc._archetype_ref) ?? v(sc.archetype_ref);
+      const overlay = ref && repository.resolve(ref);
+      if (overlay?.definition) narrowDataTypes(fc, overlay.definition, repository);
+      narrowDataTypes(fc, sc, repository);
+    }
+  }
 }
+
+const attrName = (a) => v(a?._rm_attribute_name) ?? v(a?.rm_attribute_name);
+const rmTypeName = (o) => String(v(o?._rm_type_name) ?? v(o?.rm_type_name) ?? "");
 
 /** The code a specialised code redefines: at0011.1 → at0011, id5.1.1 → id5.1. A new node (at0011.0.1) has none. */
 function redefinedCode(code) {
@@ -328,12 +352,12 @@ const isSlot = (o) => "includes" in (o ?? {}) || "excludes" in (o ?? {});
 const isArchetypeRoot = (o) => v(o?._archetype_ref) != null || v(o?.archetype_ref) != null;
 
 /**
- * ehrtslib merges a template's node into the archetype's only when their codes are equal, but
  * Archetype Designer gives every node a template constrains a specialised code: ELEMENT[at0011.1]
- * for the archetype's at0011. Both then end up in the operational template, the original and the
- * template's node, which has no value constraint of its own (so every data type is offered), and
- * nodes the template excludes (occurrences 0..0) still show. Merge each specialised node into the
- * node it redefines, as ADL 2 flattening does, and drop excluded nodes. Changes `obj` in place.
+ * for the archetype's at0011. Where the original may repeat, ehrtslib keeps it beside the
+ * template's node (a complete copy with the template's constraints), as ADL 2 flattening does,
+ * and it keeps nodes the template excludes (occurrences 0..0). Archetype Designer means the
+ * only redefinition to replace the original, so do that, and drop excluded nodes. Changes
+ * `obj` in place.
  */
 function mergeSpecialisedNodes(obj) {
   for (const attr of obj?.attributes ?? []) {
@@ -363,8 +387,8 @@ function mergeSpecialisedNodes(obj) {
         dropped.add(c);
       } else if (kept.get(target) === 1) {
         // The only redefinition: it replaces the original.
-        mergeInto(target, c);
-        dropped.add(c);
+        inheritMissing(c, target);
+        dropped.add(target);
       } else if (!(c.attributes ?? []).length) {
         // One of several (a cloned node): the original stays; take its constraints.
         c.attributes = target.attributes;
@@ -378,22 +402,13 @@ function mergeSpecialisedNodes(obj) {
 
 const nodeCode = (o) => v(o?._node_id) ?? v(o?.node_id);
 
-/** Apply the redefining node `c` to `target`: its code, occurrences and the attributes it constrains. */
-function mergeInto(target, c) {
-  target._node_id = c._node_id;
-  if (c.occurrences) target.occurrences = c.occurrences;
-  if (c.term_archetype_scope) target.term_archetype_scope = c.term_archetype_scope;
-  for (const ca of c.attributes ?? []) {
-    const name = v(ca._rm_attribute_name) ?? v(ca.rm_attribute_name);
-    const ta = (target.attributes ?? []).find((a) => (v(a._rm_attribute_name) ?? v(a.rm_attribute_name)) === name);
-    if (!ta) { (target.attributes ??= []).push(ca); continue; }
-    if (ca.existence) ta.existence = ca.existence;
-    if (!(ca.children ?? []).length) continue;
-    // Several children (items, events): merged code by code on the recursive pass.
-    // One value (an ELEMENT's value): the template's constraint replaces the archetype's.
-    if (ta.cardinality != null || ca.cardinality != null) ta.children = [...(ta.children ?? []), ...ca.children];
-    else ta.children = ca.children;
-  }
+/** Give the redefining node `c` whatever the node it replaces has and it lacks. */
+function inheritMissing(c, target) {
+  c.occurrences ??= target.occurrences;
+  c.term_archetype_scope ??= target.term_archetype_scope;
+  const has = new Set((c.attributes ?? []).map(attrName));
+  const missing = (target.attributes ?? []).filter((a) => !has.has(attrName(a)));
+  if (missing.length) c.attributes = [...(c.attributes ?? []), ...missing];
 }
 
 function buildOperationalTemplate(lib, kind, rootFile, files) {
@@ -416,8 +431,8 @@ function buildOperationalTemplate(lib, kind, rootFile, files) {
     const tplId = rootFile.loadResult?.archetypeId;
     const tpl = tplId && ws.repository.getTemplate(tplId);
     if (!tpl) throw new Error("The Archetype Designer template could not be read.");
-    specialiseAgainstParent(lib, tpl, ws.repository);
     const opt = lib.amUtil.flattenToOperationalTemplate(tpl, ws.repository);
+    narrowDataTypes(opt.definition, tpl.definition, ws.repository);
     mergeSpecialisedNodes(opt.definition);
     return { opt, warnings };
   }

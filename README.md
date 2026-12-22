@@ -156,13 +156,16 @@ Notes:
 - To view a template whose archetypes aren't public, use *Open files* and select the
   template together with its `.adl` files.
 
-Workarounds for ehrtslib 0.21 (worth reporting upstream):
+Workarounds for ehrtslib 0.23 (worth reporting upstream):
 
 - ADL 1.4 ordinals (`1|[local::at0010]`) don't parse; the page rewrites them to the
   ADL 2 tuple form first. Real-valued ones become `DV_SCALE`.
 - `|>-10.0..|`-style intervals lose the minus sign; a space is inserted.
-- `flattenToOperationalTemplate` ignores a differential template's parent archetype,
-  so the template is specialised against it first.
+- ADL 1.4 `use_node ITEM_TREE /path` without a node id doesn't parse (fixed in 0.24);
+  the page adds the target's id first.
+- `flattenToOperationalTemplate` brings back data types a template has removed from an
+  element, and keeps excluded nodes and the originals of nodes the template redefines;
+  the page removes them (`narrowDataTypes` and `mergeSpecialisedNodes` in `template.js`).
 - The Web Template has no labels/values for `DV_ORDINAL` and no inputs for
   `DV_SCALE`; these are filled from the operational template.
 - The OET compiler can't fill slots that have no node id (e.g. `COMPOSITION.content`),
@@ -197,8 +200,9 @@ Limits:
 | `model.js` | parsed archetype or Web Template → view tree, mind-map data, Markdown, URL rewriting (no DOM, runs in Node too) |
 | `template.js` | template loading: finding and fetching archetypes, flattening, Web Template, ordinal labels |
 | `oet.js` | `.oet` parsing and assembly |
-| `vendor/ehrtslib-0.21.0-parser.min.js` | [ehrtslib](https://github.com/ErikSundvall/ehrtslib) v0.21 parser bundle, used for archetypes (Apache-2.0, see `vendor/ehrtslib-LICENSE`) |
-| `vendor/ehrtslib-0.21.0-core.min.js` | the full ehrtslib bundle (1.7 MB), loaded only when a template is opened |
+| `vendor/openehr-elements-0.2.0/` | web components shared with Noust: the template tree (with its filter), lozenges and HTML helpers. Edit them in the Noust repo (`packages/elements`) and copy them here with its `copy-to` script |
+| `vendor/ehrtslib-0.23.0-parser.min.js` | [ehrtslib](https://github.com/ErikSundvall/ehrtslib) v0.23 parser bundle, used for archetypes (Apache-2.0, see `vendor/ehrtslib-LICENSE`) |
+| `vendor/ehrtslib-0.23.0-core.min.js` | the full ehrtslib bundle (1.4 MB), loaded only when a template is opened |
 
 Markmap (`markmap-view@0.18.13`) is loaded from jsDelivr when the mind map is first opened.
 
