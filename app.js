@@ -1,10 +1,10 @@
 import * as lib from "./vendor/ehrtslib-0.23.0-parser.min.js";
-import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, toAdl2 } from "./model.js?v=2026-12-22.2";
-import { templateKind } from "./template.js?v=2026-12-22.2";
-import { hostIcon } from "./hosts.js?v=2026-12-22.2";
+import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, toAdl2 } from "./model.js?v=2026-12-22.5";
+import { templateKind } from "./template.js?v=2026-12-22.5";
+import { hostIcon } from "./hosts.js?v=2026-12-22.5";
 import { esc, linkify, rmOf, lozengeHtml as rmLozenge, bindingsHtml, commentHtml, annotationsHtml } from "./vendor/openehr-elements-0.2.0/index.js";
-import { linkKey } from "./repos.js?v=2026-12-22.2";
-import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-22.2";
+import { linkKey } from "./repos.js?v=2026-12-22.5";
+import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-22.5";
 
 const MARKMAP_URL = "https://cdn.jsdelivr.net/npm/markmap-view@0.18.13/+esm";
 // The full ehrtslib bundle (template flattening, Web Template) is only loaded for templates.
@@ -13,7 +13,7 @@ const CORE_URL = "./vendor/ehrtslib-0.23.0-core.min.js";
 const KIND_LABEL = { "t.json": "Template · Archetype Designer", oet: "Template · OET", opt: "Operational template", wt: "Web template" };
 
 const $ = (sel) => document.querySelector(sel);
-const state = { source: null, language: null, view: "tree", doc: null, result: null, mm: null, showContext: false, showGroups: true };
+const state = { source: null, language: null, view: "tree", doc: null, result: null, mm: null, showContext: false, showSlots: false, showGroups: true };
 
 // ---------- Documents ----------
 
@@ -40,7 +40,7 @@ async function openDocument(text, src, localFiles = []) {
   try {
     if (kind) {
       showStatus("Loading template tools…");
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-22.2")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-22.5")]);
       doc = await T.loadTemplate(core, { src, text, localFiles, onProgress: (m) => showStatus(esc(m)) });
     } else {
       doc = archetypeDoc(text);
@@ -115,7 +115,7 @@ function render() {
   if (!doc) return;
   let r;
   try {
-    r = doc.view(state.language, { showContext: state.showContext });
+    r = doc.view(state.language, { showContext: state.showContext, showSlots: state.showSlots });
   } catch (e) {
     console.error(e);
     return showStatus(`The file could not be read: ${esc(e.message)}`, true);
@@ -130,6 +130,7 @@ function render() {
   $("#status").hidden = true;
   $("#result").hidden = false;
   $("#ctx-toggle").hidden = !["t.json", "opt", "wt"].includes(doc.kind);
+  $("#slots-toggle").hidden = !["t.json", "oet"].includes(doc.kind);
   renderHead(r, doc);
   renderDownload(doc);
   renderTree(r.tree);
@@ -352,12 +353,12 @@ async function downloadFileSet() {
       set = { files: doc.files, unresolved: doc.unresolved ?? [] };
     }
     if (!set) {
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-22.2")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-22.5")]);
       set = await T.collectFileSet(core, { src, text: state.rootText, localFiles: state.localFiles ?? [], onProgress: (m) => (btn.textContent = m) });
     }
     state.fileSet = set;
     btn.textContent = "Zipping…";
-    const { makeZip } = await import("./zip.js?v=2026-12-22.2");
+    const { makeZip } = await import("./zip.js?v=2026-12-22.5");
     const used = new Set();
     const entries = set.files.map((f) => {
       const folder = /\.adls?$/i.test(f.name) ? "archetypes" : "templates";
@@ -482,6 +483,7 @@ function updateLocation() {
   if ($("#show-paths").checked && state.pathStyle === "wt") p.set("paths", "wt");
   if (!$("#show-bindings").checked) p.set("bindings", "0");
   if (!state.showGroups) p.set("groups", "0");
+  if (state.showSlots) p.set("slots", "1");
   const qs = p.toString();
   history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
 }
@@ -526,6 +528,7 @@ $("#show-paths").addEventListener("change", (e) => {
 });
 $("#path-style").addEventListener("change", (e) => { state.pathStyle = e.target.value; render(); updateLocation(); });
 $("#show-ctx").addEventListener("change", (e) => { state.showContext = e.target.checked; render(); });
+$("#show-slots").addEventListener("change", (e) => { state.showSlots = e.target.checked; render(); updateLocation(); });
 $("#show-groups").addEventListener("change", (e) => { state.showGroups = e.target.checked; render(); updateLocation(); });
 $("#tree-filter").addEventListener("input", (e) => ($("#tree").filter = e.target.value));
 $("#expand-all").addEventListener("click", () => $("#tree").expandAll());
@@ -573,6 +576,8 @@ if (params.get("technical") === "1" || params.get("paths")) { $("#show-paths").c
 state.pathStyle = params.get("paths") === "wt" ? "wt" : "aql";
 state.showGroups = params.get("groups") !== "0";
 $("#show-groups").checked = state.showGroups;
+state.showSlots = params.get("slots") === "1";
+$("#show-slots").checked = state.showSlots;
 if (params.get("bindings") === "0") { $("#show-bindings").checked = false; $("#result").classList.add("no-bindings"); $("#tree").setAttribute("no-bindings", ""); }
 $("#path-style").value = state.pathStyle;
 const initial = params.get("url");
