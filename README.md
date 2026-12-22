@@ -197,6 +197,7 @@ Limits:
 | `model.js` | parsed archetype or Web Template → view tree, mind-map data, Markdown, URL rewriting (no DOM, runs in Node too) |
 | `template.js` | template loading: finding and fetching archetypes, flattening, Web Template, ordinal labels |
 | `oet.js` | `.oet` parsing and assembly |
+| `vendor/openehr-elements-0.2.0/` | web components shared with Noust: the template tree (with its filter), lozenges and HTML helpers. Edit them in the Noust repo (`packages/elements`) and copy them here with its `copy-to` script |
 | `vendor/ehrtslib-0.21.0-parser.min.js` | [ehrtslib](https://github.com/ErikSundvall/ehrtslib) v0.21 parser bundle, used for archetypes (Apache-2.0, see `vendor/ehrtslib-LICENSE`) |
 | `vendor/ehrtslib-0.21.0-core.min.js` | the full ehrtslib bundle (1.7 MB), loaded only when a template is opened |
 

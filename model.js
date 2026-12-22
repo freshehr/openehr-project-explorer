@@ -3,7 +3,8 @@
 // coded values, slots) plus the archetype's metadata.
 // No DOM here, so it runs in the browser and in Node alike.
 
-import { OPENEHR_TERMS } from "./openehr-terminology.js?v=2026-12-14.14";
+import { esc } from "./vendor/openehr-elements-0.2.0/rm.js";
+import { OPENEHR_TERMS } from "./openehr-terminology.js?v=2026-12-22.1";
 /** RM structures that add nesting but no clinical meaning: their items are lifted up. */
 const STRUCTURAL = new Set(["ITEM_TREE", "ITEM_LIST", "ITEM_SINGLE", "ITEM_TABLE", "HISTORY"]);
 
@@ -953,8 +954,6 @@ function groupByRmAttribute(wtNode, children) {
 }
 
 // ---------- Mind map ----------
-
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 const DT_SHORT = (t) => t.replace(/^DV_/, "").replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
 

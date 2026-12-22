@@ -2,15 +2,14 @@
 // selected one shown in the viewer beside it. Shareable as
 // repo.html?repo=github.com/owner/repo[/tree/<branch>/<folder>]&file=<path>.
 
-import "./vendor/openehr-elements-0.1.0/index.js";
-import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-14.14";
-import { fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-14.14";
-import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-14.14";
-import { parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-14.14";
-import { baseName, relTime, indexReady, indexEntry, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-14.14";
+import { esc } from "./vendor/openehr-elements-0.2.0/index.js";
+import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-22.1";
+import { fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-22.1";
+import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-22.1";
+import { parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-22.1";
+import { baseName, relTime, indexReady, indexEntry, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-22.1";
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 const params = new URLSearchParams(location.search);

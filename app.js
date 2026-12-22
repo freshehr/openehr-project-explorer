@@ -1,10 +1,10 @@
 import * as lib from "./vendor/ehrtslib-0.21.0-parser.min.js";
-import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, toAdl2 } from "./model.js?v=2026-12-14.14";
-import { templateKind } from "./template.js?v=2026-12-14.14";
-import { hostIcon } from "./hosts.js?v=2026-12-14.14";
-import { lozengeHtml as rmLozenge } from "./vendor/openehr-elements-0.1.0/index.js";
-import { linkKey } from "./repos.js?v=2026-12-14.14";
-import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-14.14";
+import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, toAdl2 } from "./model.js?v=2026-12-22.1";
+import { templateKind } from "./template.js?v=2026-12-22.1";
+import { hostIcon } from "./hosts.js?v=2026-12-22.1";
+import { esc, linkify, rmOf, lozengeHtml as rmLozenge, bindingsHtml, commentHtml, annotationsHtml } from "./vendor/openehr-elements-0.2.0/index.js";
+import { linkKey } from "./repos.js?v=2026-12-22.1";
+import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-22.1";
 
 const MARKMAP_URL = "https://cdn.jsdelivr.net/npm/markmap-view@0.18.13/+esm";
 // The full ehrtslib bundle (template flattening, Web Template) is only loaded for templates.
@@ -40,7 +40,7 @@ async function openDocument(text, src, localFiles = []) {
   try {
     if (kind) {
       showStatus("Loading template tools…");
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.14")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-22.1")]);
       doc = await T.loadTemplate(core, { src, text, localFiles, onProgress: (m) => showStatus(esc(m)) });
     } else {
       doc = archetypeDoc(text);
@@ -60,6 +60,8 @@ async function openDocument(text, src, localFiles = []) {
     : [{ name, text, url: src.viewUrl }];
   state.sourceIndex = 0;
   state.adl2 = null;
+  // A new file starts with no filter.
+  $("#tree-filter").value = $("#tree").filter = "";
   state.adl2Index = 0;
   state.sourceDirty = true;
   $("#adl2-tab").hidden = !(doc.kind === "archetype" || state.sources.some((f) => /\.adls?$/i.test(f.name)));
@@ -227,32 +229,13 @@ function renderWarnings(items) {
 
 // ---------- Tree ----------
 // The tree itself is <oe-template-tree>, shared with Noust (vendor/openehr-elements-*).
-// The helpers here draw the page header: the root's bindings, comment and annotations.
-
-const rmOf = (n) => n.rmType ?? /^openEHR-EHR-([A-Z_]+)\./.exec(n.archetypeId ?? "")?.[1] ?? "";
+// So are the helpers that draw the root's bindings, comment and annotations in the header.
 
 function renderTree(tree) {
   const el = $("#tree");
   el.pathStyle = state.pathStyle;
   el.tree = tree;
 }
-
-/** A node's annotations (key: value), as a labelled list. */
-const annotationsHtml = (ann) =>
-  `<p class="vgroup"><span class="vlabel">Annotations:</span></p><ul class="vlist annotations">${Object.entries(ann)
-    .map(([k, val]) => `<li><span class="akey">${esc(k)}:</span> ${linkify(esc(typeof val === "string" ? val : JSON.stringify(val)))}</li>`)
-    .join("")}</ul>`;
-
-/** A node comment, marked as such (wt2xt prints it as *comment*: under the description). */
-const commentHtml = (n) => (n.comment ? `<div class="node-comment"><span class="clabel">Comment</span>${esc(n.comment)}</div>` : "");
-
-/** Term bindings (SNOMED CT, LOINC …) as linked chips; hidden with the Bindings checkbox. */
-const bindingsHtml = (list, cls = "bindings") =>
-  list?.length
-    ? `<div class="${cls}">${list.map((b) => b.url
-      ? `<a class="bind" href="${esc(b.url)}" target="_blank" rel="noopener" title="${esc(b.title)}">${esc(b.label)}</a>`
-      : `<span class="bind" title="${esc(b.title)}">${esc(b.label)}</span>`).join("")}</div>`
-    : "";
 
 /** How many bindings a tree has, on nodes and on coded values. */
 const countBindings = (n) => (n.bindings?.length ?? 0) +
@@ -369,12 +352,12 @@ async function downloadFileSet() {
       set = { files: doc.files, unresolved: doc.unresolved ?? [] };
     }
     if (!set) {
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-14.14")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-22.1")]);
       set = await T.collectFileSet(core, { src, text: state.rootText, localFiles: state.localFiles ?? [], onProgress: (m) => (btn.textContent = m) });
     }
     state.fileSet = set;
     btn.textContent = "Zipping…";
-    const { makeZip } = await import("./zip.js?v=2026-12-14.14");
+    const { makeZip } = await import("./zip.js?v=2026-12-22.1");
     const used = new Set();
     const entries = set.files.map((f) => {
       const folder = /\.adls?$/i.test(f.name) ? "archetypes" : "templates";
@@ -511,15 +494,6 @@ function showStatus(html, isError = false) {
   if (isError) { $("#result").hidden = true; $("#empty").hidden = true; }
 }
 
-// ---------- Helpers ----------
-
-function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-}
-function linkify(s) {
-  return s.replace(/https?:\/\/[^\s<]+[^\s<.,;)]/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
-}
-
 // ---------- Wiring ----------
 
 $("#load-form").addEventListener("submit", (e) => {
@@ -553,6 +527,7 @@ $("#show-paths").addEventListener("change", (e) => {
 $("#path-style").addEventListener("change", (e) => { state.pathStyle = e.target.value; render(); updateLocation(); });
 $("#show-ctx").addEventListener("change", (e) => { state.showContext = e.target.checked; render(); });
 $("#show-groups").addEventListener("change", (e) => { state.showGroups = e.target.checked; render(); updateLocation(); });
+$("#tree-filter").addEventListener("input", (e) => ($("#tree").filter = e.target.value));
 $("#expand-all").addEventListener("click", () => $("#tree").expandAll());
 // Collapse folds every heading row to its top level; sections stay open so their tables show.
 $("#collapse-all").addEventListener("click", () => $("#tree").collapseAll());
