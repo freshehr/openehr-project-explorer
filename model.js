@@ -337,10 +337,12 @@ function collectCodePhrase(cp, dt, terms) {
   const list = cp.code_list ?? [];
   if (termId === "openehr") {
     const codes = list.length ? list : [v(cp._constraint) ?? v(cp.constraint)].filter(Boolean);
+    dt.terminology = termId;
     for (const code of codes) dt.codes.push({ code: `openehr::${code}`, text: OPENEHR_CODES[code] ?? code });
     return;
   }
   if (termId === "local" && list.length) {
+    dt.terminology = termId;
     for (const code of list) {
       const t = terms.get(code);
       dt.codes.push({ code, text: t?.text ?? code, description: t?.description });
@@ -855,6 +857,8 @@ const WT_DATA = /^(DV_|CODE_PHRASE$|PARTY_PROXY$|STRING$)/;
  */
 const WT_DURATION_SUFFIX = { year: "years", month: "months", week: "weeks", day: "days", hour: "hours", minute: "minutes", second: "seconds" };
 
+const isUri = (s) => /^([a-z][\w+.-]*:)?\/\/|^urn:/i.test(s ?? "");
+
 function wtDataType(n, lang, ordinalsFor) {
   const dt = { type: n.rmType, details: [], codes: [] };
   const durationUnits = [];
@@ -865,6 +869,9 @@ function wtDataType(n, lang, ordinalsFor) {
   for (const inp of n.inputs ?? []) {
     const list = inp.list ?? [];
     if (inp.type === "CODED_TEXT") {
+      const uri = isUri(inp.terminology);
+      const terminology = uri ? inp.terminologyName : inp.terminology ?? (list.length && list.every((x) => /^at[\d.]+$/.test(x.value)) ? "local" : undefined);
+      if (terminology) dt.terminology = terminology;
       if (list.length) {
         for (const x of list) {
           const text = x.localizedLabels?.[lang] ?? x.label ??
@@ -874,9 +881,8 @@ function wtDataType(n, lang, ordinalsFor) {
             description: x.localizedDescriptions?.[lang] ?? x.description,
           });
         }
-      } else if (inp.terminology) {
-        pushGroup(dt, "Terminology", [inp.terminology]);
       }
+      if (uri) pushGroup(dt, "Value set", [inp.terminology]);
       if (inp.listOpen) dt.details.push("Other text/coded text allowed");
       if (inp.defaultValue !== undefined) {
         const hit = list.find((x) => x.value === inp.defaultValue);
@@ -1014,7 +1020,7 @@ export function toMindmapData(tree, opts = {}) {
     const desc = n.description && !/^(\*|@ internal @)$/.test(n.description.trim()) && n.description !== n.label ? n.description : null;
     const parts = [desc, n.comment ? `Comment: ${n.comment}` : null, n.renamedFrom ? `Archetype name: ${n.renamedFrom}` : null,
       n.hrid ?? n.archetypeId ?? null,
-      ...(n.dataTypes ?? []).flatMap((d) => d.details.map((x) => detailText(x, showCodes)))];
+      ...(n.dataTypes ?? []).flatMap((d) => [d.terminology && `Terminology: ${d.terminology}`, ...d.details.map((x) => detailText(x, showCodes))])];
     const text = parts.filter(Boolean).join("\n\n");
     return text ? ` data-desc="${esc(text)}"` : "";
   };

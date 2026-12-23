@@ -15,6 +15,8 @@ export interface TreeCode {
 
 export interface TreeDataType {
   type: string;
+  /** The terminology its codes come from, or the name of its value set. Shown above the codes. */
+  terminology?: string;
   codes?: TreeCode[];
   /** A note, or a labelled list such as { label: "Valid units", items: [...] }. */
   details?: (string | { label: string; items: string[] })[];

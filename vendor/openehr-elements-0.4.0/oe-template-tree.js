@@ -77,7 +77,7 @@ const detailHtml = (d) =>
       : `<p class="vgroup"><span class="vlabel">${esc(d.label)}:</span></p><ul class="vlist">${d.items.map((x) => `<li>${termHtml(x)}</li>`).join("")}</ul>`;
 
 /** Does the node itself (not its children) contain the lower-case text q? */
-const matches = (n, q) => [n.label, n.description, ...(n.dataTypes ?? []).flatMap((d) => (d.codes ?? []).map((c) => c.text))]
+const matches = (n, q) => [n.label, n.description, ...(n.dataTypes ?? []).flatMap((d) => [d.terminology, ...(d.codes ?? []).map((c) => c.text)])]
   .some((s) => String(s ?? "").toLowerCase().includes(q));
 const countNodes = (n) => (n.children ?? []).reduce((a, c) => a + (c.group ? 0 : 1) + countNodes(c), 0);
 
@@ -264,7 +264,8 @@ export class OeTemplateTree extends HTMLElement {
     for (const d of types) {
       const codes = d.codes ?? [];
       const details = d.details ?? [];
-      if (types.length > 1 && (codes.length || details.length)) vals.push(`<p class="vtype">${esc(rmLabel(d.type))}</p>`);
+      if (types.length > 1 && (codes.length || details.length || d.terminology)) vals.push(`<p class="vtype">${esc(rmLabel(d.type))}</p>`);
+      if (d.terminology) vals.push(`<p class="vgroup"><span class="vlabel">Terminology:</span> ${esc(d.terminology)}</p>`);
       if (codes.length) {
         const long = codes.length > CODES_SHOWN;
         vals.push(`<ul class="codes${long ? " clipped" : ""}">${codes.map((c, i) => {

@@ -742,17 +742,38 @@ function archetypeRefs(plainOpt) {
 
 // ---------- Value sets ----------
 
-/** What each template and overlay in .t.json texts says of its ac-codes: id → { valueSets, bindings }. */
+/** Codes a template lists under a terminology id of its own, with the at-code of the node they are on. */
+function listedCodes(definition) {
+  const out = [];
+  const walk = (o, nodeId) => {
+    if (!o || typeof o !== "object") return;
+    if (typeof o.nodeId === "string" && o.nodeId.startsWith("at")) nodeId = o.nodeId;
+    const codes = o.includedExternalTerminologyCodes;
+    if (Array.isArray(codes) && codes.length) out.push({ nodeId, terminology: o.terminologyId?.value ?? codes[0].terminologyId, codes });
+    for (const x of Array.isArray(o) ? o : Object.values(o)) walk(x, nodeId);
+  };
+  walk(definition, "");
+  return out;
+}
+
+/** What each template and overlay in .t.json texts says of its value sets: id → { valueSets, bindings, listed }. */
 function declaredValueSets(texts) {
   const out = new Map();
+  // Two templates can use one overlay id (ovl-address-001) for different things: the root, read first, wins.
+  // Listed codes are matched by terminology id too, so the other's are kept behind the root's.
+  const add = (id, d) => {
+    const first = out.get(scopeKey(id));
+    if (first) first.listed.push(...d.listed);
+    else out.set(scopeKey(id), { ...d, listed: [...d.listed] });
+  };
   const walk = (o) => {
     if (!o || typeof o !== "object") return;
     const own = o.archetypeId?.value ?? (typeof o.archetypeId === "string" ? o.archetypeId : undefined);
     if (own && o.terminology) {
-      const d = { valueSets: o.terminology.valueSets ?? {}, bindings: o.terminology.termBindings ?? {} };
-      out.set(scopeKey(own), d);
+      const d = { valueSets: o.terminology.valueSets ?? {}, bindings: o.terminology.termBindings ?? {}, listed: listedCodes(o.definition) };
+      add(own, d);
       // A template nested in another is named by its template id.
-      if (o.templateId) out.set(scopeKey(o.templateId), d);
+      if (o.templateId) add(o.templateId, d);
     }
     for (const x of Array.isArray(o) ? o : Object.values(o)) walk(x);
   };
@@ -765,15 +786,23 @@ function declaredValueSets(texts) {
 /**
  * ehrtslib (0.24) drops the value sets and term bindings of a .t.json, so a coded text limited to
  * one gets its ac-code as its only value. Put the value set's members in its place, or the URL
- * of an external one. An ac-code belongs to one overlay (ac0.1 is in most of them), so it is looked
+ * of an external one. Of codes listed in the template under a terminology id of their own
+ * (CMC-MaritalStatus) it keeps only the first, without its text: put the whole list back. An ac-code belongs to one overlay (ac0.1 is in most of them), so it is looked
  * up in the archetype root the node is in. `termsByScope`: id → language → code → term. Changes `wt`.
  */
 function resolveValueSets(wt, refs, rootScope, declared, termsByScope) {
-  const resolve = (inp, scope) => {
+  const resolve = (inp, path, scope) => {
     const ac = inp.list?.length === 1 ? inp.list[0].value : undefined;
-    const d = /^ac[\d.]+$/.test(ac ?? "") ? declared.get(scopeKey(scope)) : undefined;
+    const d = ac ? declared.get(scopeKey(scope)) : undefined;
     if (!d) return;
-    const uri = d.bindings[inp.terminology]?.[ac] ?? Object.values(d.bindings).map((b) => b?.[ac]).find(Boolean);
+    if (!/^ac[\d.]+$/.test(ac)) {
+      const nodeId = /.*\[(at[\d.]+)/.exec(path)?.[1];
+      const listed = d.listed.find((l) => l.nodeId === nodeId && l.terminology === inp.terminology && l.codes.some((c) => c.code === ac));
+      if (listed) inp.list = listed.codes.map((c) => ({ value: c.code, ...(c.value ? { label: c.value } : {}) }));
+      return;
+    }
+    const [name, bound] = [[inp.terminology, d.bindings[inp.terminology]], ...Object.entries(d.bindings)].find(([, b]) => b?.[ac]) ?? [];
+    const uri = bound?.[ac];
     if (d.valueSets[ac]?.members?.length) {
       inp.list = d.valueSets[ac].members.map((value) => {
         const item = { value };
@@ -789,11 +818,12 @@ function resolveValueSets(wt, refs, rootScope, declared, termsByScope) {
     } else if (uri) {
       delete inp.list;
       inp.terminology = String(uri);
+      if (name) inp.terminologyName = name;
     }
   };
   const walk = (n, scope) => {
     scope = refs.get(normPath(n.aqlPath ?? "")) ?? scope;
-    for (const inp of n.inputs ?? []) if (inp.type === "CODED_TEXT") resolve(inp, scope);
+    for (const inp of n.inputs ?? []) if (inp.type === "CODED_TEXT") resolve(inp, n.aqlPath ?? "", scope);
     for (const c of n.children ?? []) walk(c, scope);
   };
   walk(wt.tree, rootScope);
