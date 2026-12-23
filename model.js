@@ -875,7 +875,7 @@ function wtDataType(n, lang, ordinalsFor) {
           });
         }
       } else if (inp.terminology) {
-        pushGroup(dt, "Terminology", [inp.terminology.replace(/^terminology:\/\//, "")]);
+        pushGroup(dt, "Terminology", [inp.terminology]);
       }
       if (inp.listOpen) dt.details.push("Other text/coded text allowed");
       if (inp.defaultValue !== undefined) {

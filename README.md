@@ -34,7 +34,8 @@ Example:
   *Data item | Description | Allowed values* table; clusters and RM attribute groups
   (data, state, protocol …) are heading rows that fold. Data items show occurrences
   and data types (colour-coded); allowed values list coded values, quantity
-  units/ranges, other constraints and slot includes/excludes. *Technical* shows each
+  units/ranges, other constraints, the URL of an external value set and slot
+  includes/excludes. *Technical* shows each
   node's path (AQL, or the web template/FLAT path such as
   `blood_pressure/any_event:0/systolic`: choose under *Paths*) and puts the code before each coded value (`at0004::Normal`), in the
   mind map too.

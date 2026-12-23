@@ -740,6 +740,66 @@ function archetypeRefs(plainOpt) {
   return out;
 }
 
+// ---------- Value sets ----------
+
+/** What each template and overlay in .t.json texts says of its ac-codes: id → { valueSets, bindings }. */
+function declaredValueSets(texts) {
+  const out = new Map();
+  const walk = (o) => {
+    if (!o || typeof o !== "object") return;
+    const own = o.archetypeId?.value ?? (typeof o.archetypeId === "string" ? o.archetypeId : undefined);
+    if (own && o.terminology) {
+      const d = { valueSets: o.terminology.valueSets ?? {}, bindings: o.terminology.termBindings ?? {} };
+      out.set(scopeKey(own), d);
+      // A template nested in another is named by its template id.
+      if (o.templateId) out.set(scopeKey(o.templateId), d);
+    }
+    for (const x of Array.isArray(o) ? o : Object.values(o)) walk(x);
+  };
+  for (const t of texts) {
+    try { walk(JSON.parse(t)); } catch { /* not JSON */ }
+  }
+  return out;
+}
+
+/**
+ * ehrtslib (0.24) drops the value sets and term bindings of a .t.json, so a coded text limited to
+ * one gets its ac-code as its only value. Put the value set's members in its place, or the URL
+ * of an external one. An ac-code belongs to one overlay (ac0.1 is in most of them), so it is looked
+ * up in the archetype root the node is in. `termsByScope`: id → language → code → term. Changes `wt`.
+ */
+function resolveValueSets(wt, refs, rootScope, declared, termsByScope) {
+  const resolve = (inp, scope) => {
+    const ac = inp.list?.length === 1 ? inp.list[0].value : undefined;
+    const d = /^ac[\d.]+$/.test(ac ?? "") ? declared.get(scopeKey(scope)) : undefined;
+    if (!d) return;
+    const uri = d.bindings[inp.terminology]?.[ac] ?? Object.values(d.bindings).map((b) => b?.[ac]).find(Boolean);
+    if (d.valueSets[ac]?.members?.length) {
+      inp.list = d.valueSets[ac].members.map((value) => {
+        const item = { value };
+        for (const [lang, bag] of Object.entries(termsByScope[scope] ?? {})) {
+          if (!(wt.languages ?? [wt.defaultLanguage]).includes(lang)) continue;
+          const t = bag?.[value];
+          if (t?.text) (item.localizedLabels ??= {})[lang] = t.text;
+          if (t?.description) (item.localizedDescriptions ??= {})[lang] = t.description;
+        }
+        const label = item.localizedLabels?.[wt.defaultLanguage] ?? Object.values(item.localizedLabels ?? {})[0];
+        return label ? { ...item, label } : item;
+      });
+    } else if (uri) {
+      delete inp.list;
+      inp.terminology = String(uri);
+    }
+  };
+  const walk = (n, scope) => {
+    scope = refs.get(normPath(n.aqlPath ?? "")) ?? scope;
+    for (const inp of n.inputs ?? []) if (inp.type === "CODED_TEXT") resolve(inp, scope);
+    for (const c of n.children ?? []) walk(c, scope);
+  };
+  walk(wt.tree, rootScope);
+  return wt;
+}
+
 // ---------- Term bindings ----------
 
 /**
@@ -1088,6 +1148,7 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
   const slotsFor = slotIndexFor(lib, kind, collected.files, text);
   const namesFor = archetypeNamesFor(kind, collected.files);
   const refs = archetypeRefs(plainOpt);
+  const valueSets = declaredValueSets(collected.files.filter((f) => /\.t\.json$/i.test(f.path)).map((f) => f.text));
   const wtCache = new Map();
   // After everything above has read the whole definition, slots included.
   const unfilled = kind === "t.json" ? takeOutUnfilledSlots(opt.definition, scopes.get(""), slotRulesFor(text, slotsFor)) : null;
@@ -1100,7 +1161,9 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
     warnings: quiet([...collected.warnings, ...warnings]),
     view(language, { showContext = false, showSlots = false } = {}) {
       const lang = languages.includes(language) ? language : languages[0];
-      const build = () => lib.serialization.buildWebTemplate(opt, { languages: [lang, ...languages.filter((l) => l !== lang)] });
+      const build = () => resolveValueSets(
+        lib.serialization.buildWebTemplate(opt, { languages: [lang, ...languages.filter((l) => l !== lang)] }),
+        refs, scopes.get(""), valueSets, plainOpt.archetype_term_definitions ?? {});
       const cached = (key, make) => { if (!wtCache.has(key)) wtCache.set(key, make()); return wtCache.get(key); };
       const wt = cached(lang, build);
       const ordinalsFor = (n) => {
