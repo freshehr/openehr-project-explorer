@@ -1,10 +1,10 @@
 import * as lib from "./vendor/ehrtslib-0.24.0-parser.min.js";
-import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, toAdl2 } from "./model.js?v=2026-12-23.3";
-import { templateKind } from "./template.js?v=2026-12-23.3";
-import { hostIcon } from "./hosts.js?v=2026-12-23.3";
+import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, toAdl2 } from "./model.js?v=2026-12-23.4";
+import { templateKind } from "./template.js?v=2026-12-23.4";
+import { hostIcon } from "./hosts.js?v=2026-12-23.4";
 import { esc, linkify, rmOf, lozengeHtml as rmLozenge, bindingsHtml, commentHtml, annotationsHtml } from "./vendor/openehr-elements-0.4.0/index.js";
-import { linkKey } from "./repos.js?v=2026-12-23.3";
-import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-23.3";
+import { linkKey } from "./repos.js?v=2026-12-23.4";
+import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-23.4";
 
 const MARKMAP_URL = "https://cdn.jsdelivr.net/npm/markmap-view@0.18.13/+esm";
 // The full ehrtslib bundle (template flattening, Web Template) is only loaded for templates.
@@ -37,13 +37,12 @@ function archetypeDoc(text) {
 async function openDocument(text, src, localFiles = []) {
   const kind = templateKind(src.path, text);
   const what = kind ? "template" : "archetype";
-  await showBusy(what, "Reading the file");
+  await showBusy(what);
   let doc;
   try {
     if (kind) {
-      showBusy(what, "Loading the template tools");
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-23.3")]);
-      doc = await T.loadTemplate(core, { src, text, localFiles, onProgress: (m) => showBusy(what, m) });
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-23.4")]);
+      doc = await T.loadTemplate(core, { src, text, localFiles, onProgress: () => showBusy(what) });
     } else {
       doc = archetypeDoc(text);
     }
@@ -67,7 +66,7 @@ async function openDocument(text, src, localFiles = []) {
   state.adl2Index = 0;
   state.sourceDirty = true;
   $("#adl2-tab").hidden = !(doc.kind === "archetype" || state.sources.some((f) => /\.adls?$/i.test(f.name)));
-  await showBusy(what, "Drawing the view");
+  await showBusy(what);
   render();
 }
 
@@ -76,7 +75,7 @@ async function openDocument(text, src, localFiles = []) {
 async function loadFromUrl(input) {
   const src = resolveSourceUrl(input);
   state.source = src;
-  showBusy(templateKind(src.path ?? "", "") ? "template" : /\.adls?$/i.test(src.path ?? "") ? "archetype" : "", `Fetching ${(src.path ?? input).split("/").pop()}`);
+  showBusy(templateKind(src.path ?? "", "") ? "template" : /\.adls?$/i.test(src.path ?? "") ? "archetype" : "");
   let res;
   try {
     res = await fetch(src.fetchUrl, { cache: "no-cache" });
@@ -359,12 +358,12 @@ async function downloadFileSet() {
       set = { files: doc.files, unresolved: doc.unresolved ?? [] };
     }
     if (!set) {
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-23.3")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-23.4")]);
       set = await T.collectFileSet(core, { src, text: state.rootText, localFiles: state.localFiles ?? [], onProgress: (m) => (btn.textContent = m) });
     }
     state.fileSet = set;
     btn.textContent = "Zipping…";
-    const { makeZip } = await import("./zip.js?v=2026-12-23.3");
+    const { makeZip } = await import("./zip.js?v=2026-12-23.4");
     const used = new Set();
     const entries = set.files.map((f) => {
       const folder = /\.adls?$/i.test(f.name) ? "archetypes" : "templates";
@@ -506,24 +505,24 @@ function showStatus(html, isError = false) {
  * A spinner with a wait message while a view is built; `render` or an error takes it away.
  * `what`: template or archetype. Building blocks the page, so await this to have it on screen first.
  */
-function showBusy(what, step = "") {
+function showBusy(what) {
   $("#result").hidden = true;
   $("#empty").hidden = true;
-  return busy(`Building the ${what ? `${what} ` : ""}view, please wait…`, step);
+  return busy(`Building the ${what ? `${what} ` : ""}view, please wait…`);
 }
 
 /** The same over the view shown now, for a change that builds it again. */
 async function rerender() {
-  await busy("Updating the view, please wait…", "", true);
+  await busy("Updating the view, please wait…", true);
   render();
 }
 
-function busy(title, step, over = false) {
+function busy(message, over = false) {
   const s = $("#status");
   // Kept between steps, so that the spinner turns on without a jump.
-  if (!s.querySelector(".spinner")) s.innerHTML = `<span class="spinner" aria-hidden="true"></span><div><p class="busy-title"></p><p class="busy-step"></p></div>`;
-  s.querySelector(".busy-title").textContent = title;
-  s.querySelector(".busy-step").textContent = step;
+  if (!s.querySelector(".spinner")) s.innerHTML = `<span class="spinner" aria-hidden="true"></span><p></p>`;
+  const p = s.querySelector("p");
+  if (p.textContent !== message) p.textContent = message;
   s.className = `status busy${over ? " over" : ""}`;
   s.hidden = false;
   // Resolves once painted; a hidden tab gets no frames, so do not wait for one there.

@@ -4,7 +4,7 @@
 // No DOM here, so it runs in the browser and in Node alike.
 
 import { esc } from "./vendor/openehr-elements-0.4.0/rm.js";
-import { OPENEHR_TERMS } from "./openehr-terminology.js?v=2026-12-23.3";
+import { OPENEHR_TERMS } from "./openehr-terminology.js?v=2026-12-23.4";
 /** RM structures that add nesting but no clinical meaning: their items are lifted up. */
 const STRUCTURAL = new Set(["ITEM_TREE", "ITEM_LIST", "ITEM_SINGLE", "ITEM_TABLE", "HISTORY"]);
 
