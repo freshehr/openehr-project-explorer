@@ -4,8 +4,8 @@
 // same repository (and, failing that, from the openEHR CKM mirror) and the
 // whole set is flattened in the browser with ehrtslib.
 
-import { prepareAdl, toPlain, v, buildMeta, fromWebTemplate, resolveSourceUrl, adlComments, adlArchetypeId, gitlabProjectId, gitlabRawUrl, bindingIndex, parseBinding, mergeBindings, archetypeSlots, slotPatterns, withoutSlots, TermLookup } from "./model.js?v=2026-12-23.1";
-import { parseOet, buildOetView, oetMeta } from "./oet.js?v=2026-12-23.1";
+import { prepareAdl, toPlain, v, buildMeta, fromWebTemplate, resolveSourceUrl, adlComments, adlArchetypeId, gitlabProjectId, gitlabRawUrl, bindingIndex, parseBinding, mergeBindings, archetypeSlots, slotPatterns, withoutSlots, TermLookup, adlIdentity, hridOf } from "./model.js?v=2026-12-23.2";
+import { parseOet, buildOetView, oetMeta } from "./oet.js?v=2026-12-23.2";
 
 /** Where archetypes not found in the template's own repository are looked up. */
 export const FALLBACK_REPOS = [
@@ -646,21 +646,98 @@ const scopeKey = (id) => String(id ?? "").replace(/(\.v\d+)(\.\d+)+$/, "$1");
  * (…t_visual_acuity…): those resolve to the archetype they specialise (from the .t.json).
  */
 function overlayResolver(kind, text, has) {
-  const aliases = new Map();
-  if (kind === "t.json") {
-    const walk = (o) => {
-      if (!o || typeof o !== "object") return;
-      const own = o.archetypeId?.value ?? (typeof o.archetypeId === "string" ? o.archetypeId : undefined);
-      if (own && typeof o.parentArchetypeId === "string") aliases.set(scopeKey(own), o.parentArchetypeId);
-      for (const x of Array.isArray(o) ? o : Object.values(o)) walk(x);
-    };
-    try { walk(JSON.parse(text)); } catch { /* not JSON */ }
-  }
+  const aliases = kind === "t.json" ? overlayParents([text]) : new Map();
   return (scope) => {
     let id = scopeKey(scope);
     for (let i = 0; i < 5 && !has(id) && aliases.has(id); i++) id = scopeKey(aliases.get(id));
     return id;
   };
+}
+
+/** Template and overlay ids in .t.json texts → the archetype each one specialises. */
+function overlayParents(texts) {
+  const parents = new Map();
+  const walk = (o) => {
+    if (!o || typeof o !== "object") return;
+    const own = o.archetypeId?.value ?? (typeof o.archetypeId === "string" ? o.archetypeId : undefined);
+    if (own && typeof o.parentArchetypeId === "string") {
+      parents.set(scopeKey(own), o.parentArchetypeId);
+      // A template nested in another is named by its template id.
+      if (o.templateId) parents.set(scopeKey(o.templateId), o.parentArchetypeId);
+    }
+    for (const x of Array.isArray(o) ? o : Object.values(o)) walk(x);
+  };
+  for (const t of texts) {
+    try { walk(JSON.parse(t)); } catch { /* not JSON */ }
+  }
+  return parents;
+}
+
+// ---------- Archetype ids ----------
+
+/**
+ * The ids to show for the archetypes in a template: { archetypeId, hrid } for an id used in it.
+ * A template or overlay stands for the archetype it specialises. The namespace and full version
+ * come from the archetype's own file. An OPT or Web Template was built earlier, maybe from another
+ * revision, so for those only the namespace is taken and the version stays as they give it.
+ */
+function archetypeNamesFor(kind, files) {
+  const sources = new Map();
+  for (const f of files) {
+    const id = /\.adls?$/i.test(f.path) ? adlArchetypeId(f.text) : undefined;
+    if (id) sources.set(scopeKey(id).toLowerCase(), f.text);
+  }
+  const parents = overlayParents(files.filter((f) => /\.t\.json$/i.test(f.path)).map((f) => f.text));
+  const built = kind === "opt" || kind === "wt";
+  return (used) => {
+    let id = used;
+    for (let i = 0; i < 10 && parents.has(scopeKey(id)); i++) id = parents.get(scopeKey(id));
+    const text = sources.get(scopeKey(id).toLowerCase());
+    return { archetypeId: id, hrid: text ? hridOf(id, adlIdentity(text), { keepVersion: built }) : id };
+  };
+}
+
+/** Put the ids to show on the archetype roots of a view tree. `refs`: path → id, for roots the tree gives no id. */
+function nameArchetypes(tree, namesFor, refs = new Map()) {
+  const walk = (n) => {
+    const id = n.slotGroup || n.group ? undefined : n.archetypeId ?? refs.get(normPath(n.path ?? ""));
+    if (id) {
+      const { archetypeId, hrid } = namesFor(id);
+      n.archetypeId ??= archetypeId;
+      n.hrid = hrid;
+    }
+    (n.children ?? []).forEach(walk);
+  };
+  walk(tree);
+}
+
+/**
+ * Web Template path → archetype or overlay id, for each archetype filling a slot. The Web
+ * Template gives the filler of a .t.json its node code, in its path too, and not its archetype.
+ */
+function archetypeRefs(plainOpt) {
+  const out = new Map();
+  const pathCode = (c, ref) => {
+    // Web Template paths give a composition's context no code.
+    if ((v(c._rm_type_name) ?? v(c.rm_type_name)) === "EVENT_CONTEXT") return undefined;
+    const code = v(c._node_id) ?? v(c.node_id);
+    if (ref && (code === ref || (!/\.ovl-/i.test(ref) && (!code || /^(at0000|id1)(\.\d+)*$/i.test(code))))) return ref;
+    const id = /^id(\d+)((?:\.\d+)*)$/i.exec(code ?? "");
+    return id ? `at${id[1] === "0" ? "0" : String(id[1] - 1).padStart(4, "0")}${id[2]}` : code;
+  };
+  const walk = (o, path) => {
+    for (const a of o?.attributes ?? []) {
+      for (const c of a.children ?? []) {
+        const ref = v(c.archetype_ref) ?? v(c._archetype_ref);
+        const code = pathCode(c, ref);
+        const here = `${path}/${v(a._rm_attribute_name)}${code ? `[${code}]` : ""}`;
+        if (ref) out.set(here, ref);
+        walk(c, here);
+      }
+    }
+  };
+  walk(plainOpt.definition, "");
+  return out;
 }
 
 // ---------- Term bindings ----------
@@ -934,6 +1011,7 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
 
   if (kind === "wt") {
     const wt = JSON.parse(text);
+    const namesFor = archetypeNamesFor(kind, collected.files);
     const languages = wt.languages?.length ? wt.languages : [wt.defaultLanguage ?? "en"];
     const slotsFor = slotIndexFor(lib, kind, collected.files, text);
     return {
@@ -944,6 +1022,7 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
         const lang = languages.includes(language) ? language : wt.defaultLanguage ?? languages[0];
         const tree = fromWebTemplate(wt, { language: lang, showContext });
         addSlotGroups(tree, slotsFor, lang);
+        nameArchetypes(tree, namesFor);
         const meta = { archetypeId: wt.templateId, kind, purpose: tree.description };
         return { tree, meta, language: lang, languages, detectedVersion: kind };
       },
@@ -959,9 +1038,13 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
       if (m) byId.set(m[1].toLowerCase(), f.text);
     }
     const slotsFor = slotIndexFor(lib, kind, collected.files, text);
+    const namesFor = archetypeNamesFor(kind, collected.files);
     const build = (lang) => {
       const v = buildOetView(lib, oet, (id) => byId.get(id.toLowerCase()), lang);
-      if (v.tree) addSlotGroups(v.tree, slotsFor, lang);
+      if (v.tree) {
+        addSlotGroups(v.tree, slotsFor, lang);
+        nameArchetypes(v.tree, namesFor);
+      }
       return v;
     };
     const first = build(undefined);
@@ -1003,6 +1086,8 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
   const commentFor = commentIndex(lib, kind, collected.files, text);
   const bindingFor = bindingIndexFor(lib, kind, collected.files, text);
   const slotsFor = slotIndexFor(lib, kind, collected.files, text);
+  const namesFor = archetypeNamesFor(kind, collected.files);
+  const refs = archetypeRefs(plainOpt);
   const wtCache = new Map();
   // After everything above has read the whole definition, slots included.
   const unfilled = kind === "t.json" ? takeOutUnfilledSlots(opt.definition, scopes.get(""), slotRulesFor(text, slotsFor)) : null;
@@ -1044,12 +1129,25 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
       if (rootTerm?.text) tree.label = rootTerm.text;
       if (rootTerm?.description) tree.description = rootTerm.description;
       tree.archetypeId ??= scopes.get("");
+      nameArchetypes(tree, namesFor, refs);
       const meta = buildMeta(plainOpt, lang);
       meta.archetypeId = wt.templateId ?? v(plainOpt.template_id) ?? meta.archetypeId;
       meta.kind = kind;
+      meta.hrid = templateHrid(kind, text);
       return { tree, meta, language: lang, languages, detectedVersion: kind };
     },
   };
+}
+
+/** A .t.json template's own id in full: its original_namespace, archetype id and sem_ver. */
+function templateHrid(kind, text) {
+  if (kind !== "t.json") return undefined;
+  try {
+    const t = JSON.parse(text);
+    const id = t.archetypeId?.value ?? t.archetypeId;
+    const d = t.description?.otherDetails ?? {};
+    return typeof id === "string" ? hridOf(id, { namespace: d.original_namespace, version: d.sem_ver || d.revision }) : undefined;
+  } catch { return undefined; }
 }
 
 export { resolveSourceUrl };
