@@ -3,8 +3,8 @@
 // coded values, slots) plus the archetype's metadata.
 // No DOM here, so it runs in the browser and in Node alike.
 
-import { esc } from "./vendor/openehr-elements-0.2.0/rm.js";
-import { OPENEHR_TERMS } from "./openehr-terminology.js?v=2026-12-22.5";
+import { esc } from "./vendor/openehr-elements-0.3.0/rm.js";
+import { OPENEHR_TERMS } from "./openehr-terminology.js?v=2026-12-23.1";
 /** RM structures that add nesting but no clinical meaning: their items are lifted up. */
 const STRUCTURAL = new Set(["ITEM_TREE", "ITEM_LIST", "ITEM_SINGLE", "ITEM_TABLE", "HISTORY"]);
 
@@ -556,13 +556,13 @@ export function languagesOf(arch) {
 }
 
 /**
- * Prepare ADL text for ehrtslib v0.23:
+ * Prepare ADL text for ehrtslib v0.24:
  * - normalise line endings;
  * - rewrite ADL 1.4 ordinal/scale shorthand (`1|[local::at0010],` lines), which
  *   its 1.4→2 converter passes through but its ADL 2 parser rejects, into the
  *   ADL 2 tuple form it does read. Real-valued items become DV_SCALE;
  * - give `use_node ITEM_TREE /…/items[at0003]` its target's node id, which ADL 1.4
- *   leaves out and v0.23 insists on (fixed in v0.24).
+ *   leaves out and v0.23 insisted on (fixed in v0.24).
  */
 export function prepareAdl(text) {
   const item = String.raw`[ \t]*(-?\d+(?:\.\d+)?)\|\[([\w.\-]+)::([\w.\-]+)\][ \t]*(?:,|;[ \t]*-?\d+(?:\.\d+)?)?[ \t]*(?:--[^\n]*)?\n`;
@@ -642,7 +642,7 @@ export function toAdl2(lib, text) {
 }
 
 // ---------- Comments ----------
-// ehrtslib (still in 0.23) drops term comments when it parses ADL (1.4 or 2), so they are read
+// ehrtslib (still in 0.24) drops term comments when it parses ADL (1.4 or 2), so they are read
 // from the term_definitions section of the source text.
 
 /** ADL text → { language: { code: comment } }. */
