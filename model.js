@@ -3,8 +3,8 @@
 // coded values, slots) plus the archetype's metadata.
 // No DOM here, so it runs in the browser and in Node alike.
 
-import { esc } from "./vendor/openehr-elements-0.3.0/rm.js";
-import { OPENEHR_TERMS } from "./openehr-terminology.js?v=2026-12-23.1";
+import { esc } from "./vendor/openehr-elements-0.4.0/rm.js";
+import { OPENEHR_TERMS } from "./openehr-terminology.js?v=2026-12-23.2";
 /** RM structures that add nesting but no clinical meaning: their items are lifted up. */
 const STRUCTURAL = new Set(["ITEM_TREE", "ITEM_LIST", "ITEM_SINGLE", "ITEM_TABLE", "HISTORY"]);
 
@@ -337,10 +337,12 @@ function collectCodePhrase(cp, dt, terms) {
   const list = cp.code_list ?? [];
   if (termId === "openehr") {
     const codes = list.length ? list : [v(cp._constraint) ?? v(cp.constraint)].filter(Boolean);
+    dt.terminology = termId;
     for (const code of codes) dt.codes.push({ code: `openehr::${code}`, text: OPENEHR_CODES[code] ?? code });
     return;
   }
   if (termId === "local" && list.length) {
+    dt.terminology = termId;
     for (const code of list) {
       const t = terms.get(code);
       dt.codes.push({ code, text: t?.text ?? code, description: t?.description });
@@ -673,6 +675,30 @@ export function adlArchetypeId(text) {
   return /^\s*(?:archetype|template|template_overlay|operational_template)\b[^\n]*\n\s*([A-Za-z][\w-]*-[\w]+-[\w]+\.[\w-]+\.v[\w.-]*)/m.exec(String(text ?? ""))?.[1];
 }
 
+/** What an ADL file says about its identity beyond its id: { namespace, version }. */
+export function adlIdentity(text) {
+  const src = String(text ?? "");
+  const detail = (k) => new RegExp(`\\["${k}"\\]\\s*=\\s*<\\s*"([^"]*)"`).exec(src)?.[1]?.trim();
+  const header = /^\s*(?:flat\s+)?(?:archetype|template|template_overlay|operational_template)\b[^\n]*\n\s*(?:([\w.-]+)::)?[A-Za-z][\w-]*-\w+-\w+\.[\w-]+\.v([\w.+-]*)/m.exec(src);
+  return {
+    namespace: /^[ \t]+original_namespace[ \t]*=[ \t]*<"([^"]*)">/m.exec(src)?.[1] || detail("original_namespace") || header?.[1],
+    // An ADL 2 id carries its full version; in ADL 1.4 the revision is a detail of its own.
+    version: /^\d+\.\d/.test(header?.[2] ?? "") ? header[2] : detail("revision") || detail("sem_ver"),
+  };
+}
+
+/**
+ * An archetype id as an ADL 2 HRID: `org.openehr::openEHR-EHR-CLUSTER.address.v1.0.1`. What the
+ * source does not say is left out, not guessed. `keepVersion` keeps the version the id has.
+ */
+export function hridOf(id, { namespace, version } = {}, { keepVersion = false } = {}) {
+  const m = /^(?:([\w.-]+)::)?(.+?)\.v([\w.+-]+)$/.exec(String(id ?? ""));
+  if (!m) return id;
+  const ns = NAMESPACE_RE.test(namespace ?? "") ? namespace : m[1];
+  const full = String(version ?? "").replace(/^v/i, "");
+  return `${ns ? `${ns}::` : ""}${m[2]}.v${!keepVersion && /^\d+(\.\d+)+/.test(full) ? full : m[3]}`;
+}
+
 /** Put comments from the source text back into a plain archetype's term definitions. */
 export function mergeComments(arch, text) {
   const defs = arch?.ontology?.term_definitions ?? arch?.terminology?.term_definitions;
@@ -707,6 +733,7 @@ export function analyse(lib, adlText, requestedLanguage) {
   addWtPaths(tree);
   addAnnotations(tree, annotationsByPath(arch.annotations ? arch : { annotations: adlAnnotations(adlText) }, language, orig));
   const meta = buildMeta(arch, language, adlText);
+  meta.hrid = hridOf(meta.archetypeId, adlIdentity(adlText));
   return {
     errors: result.errors ?? [],
     warnings: result.warnings ?? [],
@@ -830,6 +857,8 @@ const WT_DATA = /^(DV_|CODE_PHRASE$|PARTY_PROXY$|STRING$)/;
  */
 const WT_DURATION_SUFFIX = { year: "years", month: "months", week: "weeks", day: "days", hour: "hours", minute: "minutes", second: "seconds" };
 
+const isUri = (s) => /^([a-z][\w+.-]*:)?\/\/|^urn:/i.test(s ?? "");
+
 function wtDataType(n, lang, ordinalsFor) {
   const dt = { type: n.rmType, details: [], codes: [] };
   const durationUnits = [];
@@ -840,6 +869,9 @@ function wtDataType(n, lang, ordinalsFor) {
   for (const inp of n.inputs ?? []) {
     const list = inp.list ?? [];
     if (inp.type === "CODED_TEXT") {
+      const uri = isUri(inp.terminology);
+      const terminology = uri ? inp.terminologyName : inp.terminology ?? (list.length && list.every((x) => /^at[\d.]+$/.test(x.value)) ? "local" : undefined);
+      if (terminology) dt.terminology = terminology;
       if (list.length) {
         for (const x of list) {
           const text = x.localizedLabels?.[lang] ?? x.label ??
@@ -849,9 +881,8 @@ function wtDataType(n, lang, ordinalsFor) {
             description: x.localizedDescriptions?.[lang] ?? x.description,
           });
         }
-      } else if (inp.terminology) {
-        pushGroup(dt, "Terminology", [inp.terminology.replace(/^terminology:\/\//, "")]);
       }
+      if (uri) pushGroup(dt, "Value set", [inp.terminology]);
       if (inp.listOpen) dt.details.push("Other text/coded text allowed");
       if (inp.defaultValue !== undefined) {
         const hit = list.find((x) => x.value === inp.defaultValue);
@@ -983,13 +1014,13 @@ const MM_DT_FAMILY = (t) =>
  */
 export function toMindmapData(tree, opts = {}) {
   const { showValues = true, showCodes = false, showOccurrences = true, showTypes = true, showArchetypeIds = true } = opts;
-  const shortId = (id) => String(id).replace(/^openEHR-(EHR-)?/, "");
+  const shortId = (id) => String(id).replace(/(^|::)openEHR-(EHR-)?/, "$1");
   const codeOf = (c) => String(c.code).replace(/^local::/, "");
   const tip = (n) => {
     const desc = n.description && !/^(\*|@ internal @)$/.test(n.description.trim()) && n.description !== n.label ? n.description : null;
     const parts = [desc, n.comment ? `Comment: ${n.comment}` : null, n.renamedFrom ? `Archetype name: ${n.renamedFrom}` : null,
-      n.archetypeId ? n.archetypeId : null,
-      ...(n.dataTypes ?? []).flatMap((d) => d.details.map((x) => detailText(x, showCodes)))];
+      n.hrid ?? n.archetypeId ?? null,
+      ...(n.dataTypes ?? []).flatMap((d) => [d.terminology && `Terminology: ${d.terminology}`, ...d.details.map((x) => detailText(x, showCodes))])];
     const text = parts.filter(Boolean).join("\n\n");
     return text ? ` data-desc="${esc(text)}"` : "";
   };
@@ -1011,7 +1042,7 @@ export function toMindmapData(tree, opts = {}) {
     if (n.missing) bits.push(`<span class="mm-meta">not found</span>`);
     const one = showValues ? single(n) : null;
     if (one) bits.push(`<span class="mm-one">= ${showCodes && one.code ? `<span class="mm-ccode">${esc(codeOf(one))}::</span>` : ""}${esc(one.text)}</span>`);
-    if (showArchetypeIds && n.archetypeId) bits.push(`<br><span class="mm-arch">${esc(shortId(n.archetypeId))}</span>`);
+    if (showArchetypeIds && n.archetypeId) bits.push(`<br><span class="mm-arch">${esc(shortId(n.hrid ?? n.archetypeId))}</span>`);
     // Nodes the template removes (0..0) are left out, as the script does.
     const children = (n.children ?? []).filter((c) => c.occurrences !== "0..0").map(conv);
     if (showValues) {
@@ -1036,7 +1067,7 @@ export function toMindmapData(tree, opts = {}) {
 /** Same tree as Markdown (paste into Markmap, Xmind, Obsidian …). */
 export function toMarkdown(tree, meta) {
   const lines = [`# ${tree.label}`, ""];
-  if (meta?.archetypeId) lines.push(`<!-- ${meta.archetypeId} -->`, "");
+  if (meta?.archetypeId) lines.push(`<!-- ${meta.hrid ?? meta.archetypeId} -->`, "");
   const walk = (n, depth) => {
     const pad = "  ".repeat(depth);
     let line = `${pad}- ${n.group ? `*${n.label}*` : `**${n.label}**`}`;

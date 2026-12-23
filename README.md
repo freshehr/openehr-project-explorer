@@ -20,6 +20,12 @@ Example:
 
 ## What it shows
 
+- **Archetype ids** show as ADL 2 HRIDs, such as
+  `org.openehr::openEHR-EHR-CLUSTER.address.v1.0.1`: the namespace is the archetype's
+  `original_namespace` and the version its `revision` (`sem_ver` for a `.t.json`). What
+  the source does not say is left out. An OPT or Web Template may have been built from
+  another revision, so its ids keep the version it gives. A `.t.json`'s overlays show the
+  archetype they specialise, and its header also gives the template's own id.
 - **Header:** concept name and description, archetype id, lifecycle state, author,
   a link back to the source, and a fold-out with purpose, use, misuse, keywords,
   references, translations and licence.
@@ -28,7 +34,8 @@ Example:
   *Data item | Description | Allowed values* table; clusters and RM attribute groups
   (data, state, protocol …) are heading rows that fold. Data items show occurrences
   and data types (colour-coded); allowed values list coded values, quantity
-  units/ranges, other constraints and slot includes/excludes. *Technical* shows each
+  units/ranges, other constraints, the terminology id or value set name, the URL of an external value set and slot
+  includes/excludes. *Technical* shows each
   node's path (AQL, or the web template/FLAT path such as
   `blood_pressure/any_event:0/systolic`: choose under *Paths*) and puts the code before each coded value (`at0004::Normal`), in the
   mind map too.
@@ -207,7 +214,7 @@ Limits:
 | `model.js` | parsed archetype or Web Template → view tree, mind-map data, Markdown, URL rewriting (no DOM, runs in Node too) |
 | `template.js` | template loading: finding and fetching archetypes, flattening, Web Template, ordinal labels |
 | `oet.js` | `.oet` parsing and assembly |
-| `vendor/openehr-elements-0.3.0/` | web components shared with Noust: the template tree (with its filter), lozenges and HTML helpers. Edit them in the Noust repo (`packages/elements`) and copy them here with its `copy-to` script |
+| `vendor/openehr-elements-0.4.0/` | web components shared with Noust: the template tree (with its filter), lozenges and HTML helpers. Edit them in the Noust repo (`packages/elements`) and copy them here with its `copy-to` script |
 | `vendor/ehrtslib-0.24.0-parser.min.js` | [ehrtslib](https://github.com/ErikSundvall/ehrtslib) v0.24 parser bundle, used for archetypes (Apache-2.0, see `vendor/ehrtslib-LICENSE`) |
 | `vendor/ehrtslib-0.24.0-core.min.js` | the full ehrtslib bundle (1.4 MB), loaded only when a template is opened |
 

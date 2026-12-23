@@ -1,10 +1,10 @@
 import * as lib from "./vendor/ehrtslib-0.24.0-parser.min.js";
-import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, toAdl2 } from "./model.js?v=2026-12-23.1";
-import { templateKind } from "./template.js?v=2026-12-23.1";
-import { hostIcon } from "./hosts.js?v=2026-12-23.1";
-import { esc, linkify, rmOf, lozengeHtml as rmLozenge, bindingsHtml, commentHtml, annotationsHtml } from "./vendor/openehr-elements-0.3.0/index.js";
-import { linkKey } from "./repos.js?v=2026-12-23.1";
-import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-23.1";
+import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, toAdl2 } from "./model.js?v=2026-12-23.2";
+import { templateKind } from "./template.js?v=2026-12-23.2";
+import { hostIcon } from "./hosts.js?v=2026-12-23.2";
+import { esc, linkify, rmOf, lozengeHtml as rmLozenge, bindingsHtml, commentHtml, annotationsHtml } from "./vendor/openehr-elements-0.4.0/index.js";
+import { linkKey } from "./repos.js?v=2026-12-23.2";
+import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-23.2";
 
 const MARKMAP_URL = "https://cdn.jsdelivr.net/npm/markmap-view@0.18.13/+esm";
 // The full ehrtslib bundle (template flattening, Web Template) is only loaded for templates.
@@ -40,7 +40,7 @@ async function openDocument(text, src, localFiles = []) {
   try {
     if (kind) {
       showStatus("Loading template tools…");
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-23.1")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-23.2")]);
       doc = await T.loadTemplate(core, { src, text, localFiles, onProgress: (m) => showStatus(esc(m)) });
     } else {
       doc = archetypeDoc(text);
@@ -151,8 +151,11 @@ function renderHead(r, doc) {
   const title = isTemplate ? m.archetypeId : r.tree.label;
   document.title = `${title} · openEHR Project Explorer`;
   $("#concept").textContent = title;
-  $("#archetype-id").textContent = isTemplate ? (r.tree.archetypeId ?? "") : (m.archetypeId ?? "");
+  $("#archetype-id").textContent = (isTemplate ? r.tree.hrid ?? r.tree.archetypeId : m.hrid ?? m.archetypeId) ?? "";
   $("#archetype-id").hidden = !$("#archetype-id").textContent;
+  // A .t.json template has an id of its own beside its root archetype's.
+  $("#template-hrid").textContent = isTemplate ? (m.hrid ?? "") : "";
+  $("#template-hrid-box").hidden = !$("#template-hrid").textContent;
   const rootName = $("#root-name");
   rootName.hidden = !isTemplate;
   rootName.innerHTML = isTemplate ? `${rmLozenge(rmOf(r.tree))} <span class="root-label">${esc(r.tree.label ?? "")}</span>` : "";
@@ -353,12 +356,12 @@ async function downloadFileSet() {
       set = { files: doc.files, unresolved: doc.unresolved ?? [] };
     }
     if (!set) {
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-23.1")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-23.2")]);
       set = await T.collectFileSet(core, { src, text: state.rootText, localFiles: state.localFiles ?? [], onProgress: (m) => (btn.textContent = m) });
     }
     state.fileSet = set;
     btn.textContent = "Zipping…";
-    const { makeZip } = await import("./zip.js?v=2026-12-23.1");
+    const { makeZip } = await import("./zip.js?v=2026-12-23.2");
     const used = new Set();
     const entries = set.files.map((f) => {
       const folder = /\.adls?$/i.test(f.name) ? "archetypes" : "templates";
