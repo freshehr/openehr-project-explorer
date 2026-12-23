@@ -22,7 +22,7 @@ export function rmTypeOf(path) {
 }
 
 // Class families, labels and lozenges come from the elements shared with Noust (no DOM).
-export { rmFamily, rmLabel, lozengeHtml as rmLozenge } from "./vendor/openehr-elements-0.2.0/rm.js";
+export { rmFamily, rmLabel, lozengeHtml as rmLozenge } from "./vendor/openehr-elements-0.3.0/rm.js";
 
 /**
  * { name, description, language, rmType } for the file, in `preferred` language when the
