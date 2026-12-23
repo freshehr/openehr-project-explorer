@@ -1,10 +1,10 @@
 import * as lib from "./vendor/ehrtslib-0.24.0-parser.min.js";
-import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, toAdl2 } from "./model.js?v=2026-12-23.2";
-import { templateKind } from "./template.js?v=2026-12-23.2";
-import { hostIcon } from "./hosts.js?v=2026-12-23.2";
+import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, toAdl2 } from "./model.js?v=2026-12-23.3";
+import { templateKind } from "./template.js?v=2026-12-23.3";
+import { hostIcon } from "./hosts.js?v=2026-12-23.3";
 import { esc, linkify, rmOf, lozengeHtml as rmLozenge, bindingsHtml, commentHtml, annotationsHtml } from "./vendor/openehr-elements-0.4.0/index.js";
-import { linkKey } from "./repos.js?v=2026-12-23.2";
-import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-23.2";
+import { linkKey } from "./repos.js?v=2026-12-23.3";
+import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-23.3";
 
 const MARKMAP_URL = "https://cdn.jsdelivr.net/npm/markmap-view@0.18.13/+esm";
 // The full ehrtslib bundle (template flattening, Web Template) is only loaded for templates.
@@ -36,12 +36,14 @@ function archetypeDoc(text) {
 
 async function openDocument(text, src, localFiles = []) {
   const kind = templateKind(src.path, text);
+  const what = kind ? "template" : "archetype";
+  await showBusy(what, "Reading the file");
   let doc;
   try {
     if (kind) {
-      showStatus("Loading template tools…");
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-23.2")]);
-      doc = await T.loadTemplate(core, { src, text, localFiles, onProgress: (m) => showStatus(esc(m)) });
+      showBusy(what, "Loading the template tools");
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-23.3")]);
+      doc = await T.loadTemplate(core, { src, text, localFiles, onProgress: (m) => showBusy(what, m) });
     } else {
       doc = archetypeDoc(text);
     }
@@ -65,6 +67,7 @@ async function openDocument(text, src, localFiles = []) {
   state.adl2Index = 0;
   state.sourceDirty = true;
   $("#adl2-tab").hidden = !(doc.kind === "archetype" || state.sources.some((f) => /\.adls?$/i.test(f.name)));
+  await showBusy(what, "Drawing the view");
   render();
 }
 
@@ -73,7 +76,7 @@ async function openDocument(text, src, localFiles = []) {
 async function loadFromUrl(input) {
   const src = resolveSourceUrl(input);
   state.source = src;
-  showStatus(`Loading ${esc(src.path ?? input)} …`);
+  showBusy(templateKind(src.path ?? "", "") ? "template" : /\.adls?$/i.test(src.path ?? "") ? "archetype" : "", `Fetching ${(src.path ?? input).split("/").pop()}`);
   let res;
   try {
     res = await fetch(src.fetchUrl, { cache: "no-cache" });
@@ -356,12 +359,12 @@ async function downloadFileSet() {
       set = { files: doc.files, unresolved: doc.unresolved ?? [] };
     }
     if (!set) {
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-23.2")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-23.3")]);
       set = await T.collectFileSet(core, { src, text: state.rootText, localFiles: state.localFiles ?? [], onProgress: (m) => (btn.textContent = m) });
     }
     state.fileSet = set;
     btn.textContent = "Zipping…";
-    const { makeZip } = await import("./zip.js?v=2026-12-23.2");
+    const { makeZip } = await import("./zip.js?v=2026-12-23.3");
     const used = new Set();
     const entries = set.files.map((f) => {
       const folder = /\.adls?$/i.test(f.name) ? "archetypes" : "templates";
@@ -499,6 +502,37 @@ function showStatus(html, isError = false) {
   if (isError) { $("#result").hidden = true; $("#empty").hidden = true; }
 }
 
+/**
+ * A spinner with a wait message while a view is built; `render` or an error takes it away.
+ * `what`: template or archetype. Building blocks the page, so await this to have it on screen first.
+ */
+function showBusy(what, step = "") {
+  $("#result").hidden = true;
+  $("#empty").hidden = true;
+  return busy(`Building the ${what ? `${what} ` : ""}view, please wait…`, step);
+}
+
+/** The same over the view shown now, for a change that builds it again. */
+async function rerender() {
+  await busy("Updating the view, please wait…", "", true);
+  render();
+}
+
+function busy(title, step, over = false) {
+  const s = $("#status");
+  // Kept between steps, so that the spinner turns on without a jump.
+  if (!s.querySelector(".spinner")) s.innerHTML = `<span class="spinner" aria-hidden="true"></span><div><p class="busy-title"></p><p class="busy-step"></p></div>`;
+  s.querySelector(".busy-title").textContent = title;
+  s.querySelector(".busy-step").textContent = step;
+  s.className = `status busy${over ? " over" : ""}`;
+  s.hidden = false;
+  // Resolves once painted; a hidden tab gets no frames, so do not wait for one there.
+  return new Promise((done) => {
+    requestAnimationFrame(() => setTimeout(done));
+    setTimeout(done, 100);
+  });
+}
+
 // ---------- Wiring ----------
 
 $("#load-form").addEventListener("submit", (e) => {
@@ -515,7 +549,7 @@ for (const a of document.querySelectorAll("[data-example]")) {
   a.addEventListener("click", (e) => { e.preventDefault(); $("#url").value = a.dataset.example; state.language = null; loadFromUrl(a.dataset.example); });
 }
 for (const b of document.querySelectorAll("[role=tab]")) b.addEventListener("click", () => setView(b.dataset.view));
-$("#lang").addEventListener("change", (e) => { state.language = e.target.value; render(); });
+$("#lang").addEventListener("change", (e) => { state.language = e.target.value; rerender(); });
 $("#show-desc").addEventListener("change", (e) => $("#tree").toggleAttribute("no-descriptions", !e.target.checked));
 $("#show-bindings").addEventListener("change", (e) => {
   $("#result").classList.toggle("no-bindings", !e.target.checked);
@@ -531,7 +565,7 @@ $("#show-paths").addEventListener("change", (e) => {
 });
 $("#path-style").addEventListener("change", (e) => { state.pathStyle = e.target.value; render(); updateLocation(); });
 $("#show-ctx").addEventListener("change", (e) => { state.showContext = e.target.checked; render(); });
-$("#show-slots").addEventListener("change", (e) => { state.showSlots = e.target.checked; render(); updateLocation(); });
+$("#show-slots").addEventListener("change", (e) => { state.showSlots = e.target.checked; rerender().then(updateLocation); });
 $("#show-groups").addEventListener("change", (e) => { state.showGroups = e.target.checked; render(); updateLocation(); });
 $("#tree-filter").addEventListener("input", (e) => ($("#tree").filter = e.target.value));
 $("#expand-all").addEventListener("click", () => $("#tree").expandAll());

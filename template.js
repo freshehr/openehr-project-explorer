@@ -4,8 +4,8 @@
 // same repository (and, failing that, from the openEHR CKM mirror) and the
 // whole set is flattened in the browser with ehrtslib.
 
-import { prepareAdl, toPlain, v, buildMeta, fromWebTemplate, resolveSourceUrl, adlComments, adlArchetypeId, gitlabProjectId, gitlabRawUrl, bindingIndex, parseBinding, mergeBindings, archetypeSlots, slotPatterns, withoutSlots, TermLookup, adlIdentity, hridOf } from "./model.js?v=2026-12-23.2";
-import { parseOet, buildOetView, oetMeta } from "./oet.js?v=2026-12-23.2";
+import { prepareAdl, toPlain, v, buildMeta, fromWebTemplate, resolveSourceUrl, adlComments, adlArchetypeId, gitlabProjectId, gitlabRawUrl, bindingIndex, parseBinding, mergeBindings, archetypeSlots, slotPatterns, withoutSlots, TermLookup, adlIdentity, hridOf } from "./model.js?v=2026-12-23.3";
+import { parseOet, buildOetView, oetMeta } from "./oet.js?v=2026-12-23.3";
 
 /** Where archetypes not found in the template's own repository are looked up. */
 export const FALLBACK_REPOS = [
@@ -1077,6 +1077,7 @@ function templateLanguages(plainOpt) {
 /**
  * Load a template and produce what the page renders.
  * `src`: result of resolveSourceUrl() for a URL, or { local: true, path } for a file.
+ * `onProgress(message)` may return a promise: the slow steps wait for it, so a page can show the message first.
  * Returns a "loaded" object; call `.view(language, { showContext })` to get the tree.
  */
 export async function loadTemplate(lib, { src, text, localFiles = [], onProgress }) {
@@ -1087,7 +1088,7 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
   // Tell the page the branch name the link really meant (for its source label).
   if (root.repo && root.repo.ref !== src.ref) Object.assign(src, { ref: root.repo.ref, path: root.path });
 
-  onProgress?.("Finding the archetypes the template uses…");
+  await onProgress?.("Finding the archetypes the template uses");
   const collected = await collectFiles(lib, root, localFiles, onProgress);
   const rootFile = collected.files[0];
   const files = collected.files.map((f) => ({
@@ -1120,7 +1121,7 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
   }
 
   if (kind === "oet") {
-    onProgress?.("Assembling the template…");
+    await onProgress?.("Assembling the template");
     const oet = parseOet(text);
     const byId = new Map();
     for (const f of collected.files) {
@@ -1155,7 +1156,7 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
     };
   }
 
-  onProgress?.("Flattening the template…");
+  await onProgress?.("Flattening the template");
   const { opt, warnings } = buildOperationalTemplate(lib, kind, rootFile, collected.files);
   const plainOpt = toPlain(opt);
   const languages = templateLanguages(plainOpt);
