@@ -4,11 +4,11 @@
 // description and a link to view them in the viewer. Runs in the browser.
 
 import { esc } from "./vendor/openehr-elements-0.4.0/index.js";
-import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-23.3";
-import { fileGroup, fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-23.3";
-import { cached, store, baseName, repoId, relTime, indexReady, indexed, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-23.3";
-import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-23.3";
-import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-23.3";
+import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-23.4";
+import { fileGroup, fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-23.4";
+import { cached, store, baseName, repoId, relTime, indexReady, indexed, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-23.4";
+import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-23.4";
+import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-23.4";
 
 const $ = (id) => document.getElementById(id);
 const TOPIC_RE = /^[a-z0-9][a-z0-9-]{0,49}$/;
