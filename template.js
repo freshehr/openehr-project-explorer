@@ -4,8 +4,8 @@
 // same repository (and, failing that, from the openEHR CKM mirror) and the
 // whole set is flattened in the browser with ehrtslib.
 
-import { prepareAdl, toPlain, v, buildMeta, fromWebTemplate, resolveSourceUrl, adlComments, adlArchetypeId, gitlabProjectId, gitlabRawUrl, bindingIndex, parseBinding, mergeBindings, archetypeSlots, slotPatterns, withoutSlots, TermLookup, adlIdentity, hridOf } from "./model.js?v=2026-12-23.4";
-import { parseOet, buildOetView, oetMeta } from "./oet.js?v=2026-12-23.4";
+import { prepareAdl, toPlain, v, buildMeta, fromWebTemplate, resolveSourceUrl, adlComments, adlArchetypeId, gitlabProjectId, gitlabRawUrl, bindingIndex, parseBinding, mergeBindings, archetypeSlots, slotPatterns, withoutSlots, TermLookup, adlIdentity, hridOf } from "./model.js?v=2026-12-29.1";
+import { parseOet, buildOetView, oetMeta } from "./oet.js?v=2026-12-29.1";
 
 /** Where archetypes not found in the template's own repository are looked up. */
 export const FALLBACK_REPOS = [
@@ -62,33 +62,56 @@ export function viewUrlFor(repo, path) {
     : `https://github.com/${repo.owner}/${repo.repo}/blob/${repo.ref}/${enc}`;
 }
 
-/** All clinical-model file paths in the repository at `ref`, cached for 10 minutes per tab. */
-export async function listRepoPaths(repo) {
-  const cacheKey = `av-tree:${repo.host}:${repo.owner}/${repo.repo}@${repo.ref}`;
+const listing = new Map(); // listings under way, so that two callers share one request
+
+/**
+ * All clinical-model files in the repository at `ref`, as a Map of path → git blob sha
+ * (undefined where the host gives none). Cached for 10 minutes per tab.
+ */
+function listRepoFiles(repo) {
+  const cacheKey = `av-files:${repo.host}:${repo.owner}/${repo.repo}@${repo.ref}`;
   try {
     const hit = JSON.parse(sessionStorage.getItem(cacheKey) ?? "null");
-    if (hit && Date.now() - hit.t < 10 * 60 * 1000) return hit.paths;
+    if (hit && Date.now() - hit.t < 10 * 60 * 1000) return Promise.resolve(new Map(hit.files));
   } catch { /* no sessionStorage (Node) */ }
-  const paths = await listRepoPathsUncached(repo);
-  try { sessionStorage.setItem(cacheKey, JSON.stringify({ t: Date.now(), paths })); } catch { /* quota / Node */ }
-  return paths;
+  if (!listing.has(cacheKey)) {
+    listing.set(cacheKey, listRepoFilesUncached(repo).then((files) => {
+      try { sessionStorage.setItem(cacheKey, JSON.stringify({ t: Date.now(), files })); } catch { /* quota / Node */ }
+      return new Map(files);
+    }).finally(() => listing.delete(cacheKey)));
+  }
+  return listing.get(cacheKey);
 }
 
-async function listRepoPathsUncached(repo) {
+/** All clinical-model file paths in the repository at `ref`. */
+export const listRepoPaths = async (repo) => [...(await listRepoFiles(repo)).keys()];
+
+/**
+ * Start listing a template's repository while the template itself is still downloading.
+ * Only where the link can't be misreading the branch name (see refineRef).
+ */
+export function prefetchListing(src) {
+  if (src.host && src.owner && SETTLED_REF.test(src.ref ?? "")) {
+    listRepoFiles({ host: src.host, owner: src.owner, repo: src.repo, ref: src.ref }).catch(() => { /* reported when it is needed */ });
+  }
+}
+
+/** [path, git blob sha] of each clinical-model file. */
+async function listRepoFilesUncached(repo) {
   if (repo.host === "github") {
     const res = await fetch(`https://api.github.com/repos/${repo.owner}/${repo.repo}/git/trees/${encodeURIComponent(repo.ref)}?recursive=1`, {
       headers: { Accept: "application/vnd.github+json" },
     });
     if (res.ok) {
       const json = await res.json();
-      return (json.tree ?? []).filter((t) => t.type === "blob" && CLINICAL.test(t.path)).map((t) => t.path);
+      return (json.tree ?? []).filter((t) => t.type === "blob" && CLINICAL.test(t.path)).map((t) => [t.path, t.sha]);
     }
     // GitHub allows 60 unauthenticated API calls an hour per network. jsDelivr lists
     // the same files without that limit (its copy of a branch can be a few hours old).
     const alt = await fetch(`https://data.jsdelivr.com/v1/packages/gh/${repo.owner}/${repo.repo}@${encodeURIComponent(repo.ref)}?structure=flat`, { signal: AbortSignal.timeout(10_000) }).catch(() => ({ ok: false }));
     if (alt.ok) {
       const json = await alt.json();
-      return (json.files ?? []).map((f) => f.name.replace(/^\//, "")).filter((p) => CLINICAL.test(p));
+      return (json.files ?? []).map((f) => f.name.replace(/^\//, "")).filter((p) => CLINICAL.test(p)).map((p) => [p]);
     }
     if (res.status === 403 || res.status === 429) throw new Error("GitHub's API limit for this network (60 requests an hour) was reached. Try again later.");
     throw new Error(`Listing ${repo.owner}/${repo.repo}@${repo.ref} failed: ${res.status}`);
@@ -99,7 +122,7 @@ async function listRepoPathsUncached(repo) {
       const res = await fetch(`https://codeberg.org/api/v1/repos/${repo.owner}/${repo.repo}/git/trees/${encodeURIComponent(repo.ref)}?recursive=true&per_page=1000&page=${page}`);
       if (!res.ok) throw new Error(`Listing ${repo.owner}/${repo.repo}@${repo.ref} failed: ${res.status}`);
       const json = await res.json();
-      for (const t of json.tree ?? []) if (t.type === "blob" && CLINICAL.test(t.path)) out.push(t.path);
+      for (const t of json.tree ?? []) if (t.type === "blob" && CLINICAL.test(t.path)) out.push([t.path, t.sha]);
       if (!json.truncated || !(json.tree ?? []).length) break;
     }
     return out;
@@ -114,7 +137,7 @@ async function listRepoPathsUncached(repo) {
         if (res.status === 429) throw new Error("GitLab's API limit was reached. Try again in a minute.");
         throw new Error(`Listing ${repo.owner}/${repo.repo}@${repo.ref} failed: ${res.status}`);
       }
-      for (const t of await res.json()) if (t.type === "blob" && CLINICAL.test(t.path)) out.push(t.path);
+      for (const t of await res.json()) if (t.type === "blob" && CLINICAL.test(t.path)) out.push([t.path, t.id]);
       url = /<([^>]+)>;\s*rel="next"/.exec(res.headers.get("link") ?? "")?.[1];
     }
     return out;
@@ -126,6 +149,57 @@ async function fetchText(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${res.status} for ${url}`);
   return res.text();
+}
+
+// ---------- Archetype text kept in the browser ----------
+
+// Kept across pages and visits, so opening another template that uses the same archetypes
+// doesn't download them again. A file is kept under its git blob sha, which changes with its
+// content, so a copy is never out of date. Files of repositories that aren't listed (the CKM
+// mirror) have no known sha: those are kept by URL and reused for a day.
+const TEXT_CACHE = "archetype-text-1";
+const MAX_AGE = 24 * 60 * 60 * 1000;
+const MAX_KEPT = 3000;
+
+// Undefined where there is no Cache API (Node, a page not on https) or it is blocked.
+let textCache;
+const openTextCache = () => (textCache ??= (async () => {
+  try {
+    const cache = await caches.open(TEXT_CACHE);
+    cache.keys().then((keys) => { // oldest first
+      if (keys.length > MAX_KEPT) return Promise.all(keys.slice(0, keys.length - MAX_KEPT / 2).map((k) => cache.delete(k)));
+    }).catch(() => {});
+    return cache;
+  } catch { return undefined; }
+})());
+
+/** The sha git gives a file with this content. */
+async function gitBlobSha(bytes) {
+  const head = new TextEncoder().encode(`blob ${bytes.byteLength}\0`);
+  const all = new Uint8Array(head.length + bytes.byteLength);
+  all.set(head);
+  all.set(new Uint8Array(bytes), head.length);
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-1", all))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Text of a repository file, from the browser's kept copy if it has one. */
+async function fetchArchetype(url, sha) {
+  const cache = await openTextCache();
+  if (!cache) return fetchText(url);
+  const key = sha ? `${location.origin}/git-blob/${sha}` : url;
+  try {
+    const hit = await cache.match(key);
+    if (hit && (sha || Date.now() - Number(hit.headers.get("x-kept-at")) < MAX_AGE)) return await hit.text();
+  } catch { /* unreadable: fetch it */ }
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${res.status} for ${url}`);
+  const bytes = await res.arrayBuffer();
+  (async () => {
+    // For a few minutes after a push the host can still serve the previous version: don't keep that.
+    if (sha && await gitBlobSha(bytes) !== sha) return;
+    await cache.put(key, new Response(bytes, { headers: { "content-type": "text/plain; charset=utf-8", "x-kept-at": String(Date.now()) } }));
+  })().catch(() => { /* storage full or blocked: carry on without */ });
+  return new TextDecoder().decode(bytes);
 }
 
 // ---------- Dependencies ----------
@@ -160,7 +234,10 @@ function dependenciesOf(lib, path, text) {
 class RepoIndex {
   constructor(lib, repo) { this.lib = lib; this.repo = repo; this.ready = null; }
   load() {
-    this.ready ??= listRepoPaths(this.repo).then((paths) => (this.index = this.lib.parser.buildClinicalModelPathIndex(paths)));
+    this.ready ??= listRepoFiles(this.repo).then((files) => {
+      this.files = files;
+      this.index = this.lib.parser.buildClinicalModelPathIndex([...files.keys()]);
+    });
     return this.ready;
   }
   async resolve(ref, contextDir) {
@@ -170,6 +247,9 @@ class RepoIndex {
   }
 }
 
+// Commits, version tags and the usual branch names.
+const SETTLED_REF = /^([0-9a-f]{40}|v?\d+(\.\d+)*|main|master|develop|development|dev|trunk|gh-pages)$/i;
+
 /**
  * A link like …/blob/feat/add-mindmap/input/x.json can't say where the branch name ends,
  * so it is read as branch "feat". If that branch doesn't exist, try "feat/add-mindmap" and
@@ -177,8 +257,8 @@ class RepoIndex {
  */
 async function refineRef(root) {
   const repo = root.repo;
-  // Commits, version tags and the usual branch names need no check (and no API call).
-  if (!repo || /^([0-9a-f]{40}|v?\d+(\.\d+)*|main|master|develop|development|dev|trunk|gh-pages)$/i.test(repo.ref)) return;
+  // The usual names need no check (and no API call).
+  if (!repo || SETTLED_REF.test(repo.ref)) return;
   const exists = async (ref) => {
     const e = encodeURIComponent(ref);
     const url = repo.host === "github" ? `https://api.github.com/repos/${repo.owner}/${repo.repo}/branches/${e}`
@@ -284,7 +364,7 @@ async function collectFiles(lib, root, localFiles, onProgress) {
         if (files.has(k)) return;
         onProgress?.(`Fetching ${path.split("/").pop()}`);
         try {
-          const f = { path, text: await fetchText(rawUrl(idx.repo, path)), repo: idx.repo, source: idx.repo === root.repo ? "repo" : "fallback" };
+          const f = { path, text: await fetchArchetype(rawUrl(idx.repo, path), idx.files?.get(path)), repo: idx.repo, source: idx.repo === root.repo ? "repo" : "fallback" };
           files.set(k, f);
           next.push(f);
         } catch (e) {
@@ -830,6 +910,21 @@ function resolveValueSets(wt, refs, rootScope, declared, termsByScope) {
   return wt;
 }
 
+/**
+ * Reads archetypes as plain objects, parsing each only once: the term bindings, the slots and
+ * the .oet view all need them. Undefined when the parser returns no archetype.
+ */
+function archetypeParser(lib) {
+  const parsed = new Map(); // ADL text → archetype
+  return (text) => {
+    if (!parsed.has(text)) {
+      const r = lib.parser.parseAdl(prepareAdl(text));
+      parsed.set(text, r?.archetype ? toPlain(r.archetype) : undefined);
+    }
+    return parsed.get(text);
+  };
+}
+
 // ---------- Term bindings ----------
 
 /**
@@ -837,7 +932,7 @@ function resolveValueSets(wt, refs, rootScope, declared, termsByScope) {
  * Neither a parsed OPT nor the Web Template keeps them, so they are read from the OPT
  * XML, or from the archetype files (and the template itself) a .t.json was built from.
  */
-function bindingIndexFor(lib, kind, files, text) {
+function bindingIndexFor(parseArchetype, kind, files, text) {
   const idx = new Map();
   const add = (scope, map) => {
     scope = scopeKey(scope);
@@ -876,8 +971,7 @@ function bindingIndexFor(lib, kind, files, text) {
     for (const f of files) {
       if (!/\.adls?$/i.test(f.path)) continue;
       try {
-        const r = lib.parser.parseAdl(prepareAdl(f.text));
-        const arch = r?.archetype ? toPlain(r.archetype) : undefined;
+        const arch = parseArchetype(f.text);
         add(adlArchetypeId(f.text) ?? /([^/]+)\.adls?$/i.exec(f.path)?.[1], bindingIndex(arch?.ontology ?? arch?.terminology));
       } catch { /* unreadable archetype: no bindings */ }
     }
@@ -928,13 +1022,12 @@ const archetypePath = (p) => {
  * Slots by archetype: scope → [{ path, code, attribute, includes, excludes, occurrences, ontology }].
  * From the archetype files a template was built from (.t.json, .oet, and an .opt's archetypes).
  */
-function slotIndexFor(lib, kind, files, text) {
+function slotIndexFor(parseArchetype, kind, files, text) {
   const idx = new Map();
   for (const f of files) {
     if (!/\.adls?$/i.test(f.path)) continue;
     try {
-      const r = lib.parser.parseAdl(prepareAdl(f.text));
-      const arch = r?.archetype ? toPlain(r.archetype) : undefined;
+      const arch = parseArchetype(f.text);
       if (!arch?.definition) continue;
       const slots = archetypeSlots(arch.definition);
       if (!slots.length) continue;
@@ -1091,6 +1184,7 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
   await onProgress?.("Finding the archetypes the template uses");
   const collected = await collectFiles(lib, root, localFiles, onProgress);
   const rootFile = collected.files[0];
+  const parseArchetype = archetypeParser(lib);
   const files = collected.files.map((f) => ({
     path: f.path,
     name: f.path.split("/").pop(),
@@ -1104,7 +1198,7 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
     const wt = JSON.parse(text);
     const namesFor = archetypeNamesFor(kind, collected.files);
     const languages = wt.languages?.length ? wt.languages : [wt.defaultLanguage ?? "en"];
-    const slotsFor = slotIndexFor(lib, kind, collected.files, text);
+    const slotsFor = slotIndexFor(parseArchetype, kind, collected.files, text);
     return {
       kind, languages, files,
       unresolved: collected.unresolved,
@@ -1128,10 +1222,10 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
       const m = /(openEHR-[A-Za-z0-9_]+-[A-Za-z0-9_]+\.[A-Za-z0-9_\-]+\.v[\w.\-]*?)\.adls?$/i.exec(f.path.split("/").pop());
       if (m) byId.set(m[1].toLowerCase(), f.text);
     }
-    const slotsFor = slotIndexFor(lib, kind, collected.files, text);
+    const slotsFor = slotIndexFor(parseArchetype, kind, collected.files, text);
     const namesFor = archetypeNamesFor(kind, collected.files);
     const build = (lang) => {
-      const v = buildOetView(lib, oet, (id) => byId.get(id.toLowerCase()), lang);
+      const v = buildOetView(parseArchetype, oet, (id) => byId.get(id.toLowerCase()), lang);
       if (v.tree) {
         addSlotGroups(v.tree, slotsFor, lang);
         nameArchetypes(v.tree, namesFor);
@@ -1175,8 +1269,8 @@ export async function loadTemplate(lib, { src, text, localFiles = [], onProgress
     return (lang) => (defs[lang]?.[code] ?? Object.values(defs).find((d) => d?.[code])?.[code]);
   })();
   const commentFor = commentIndex(lib, kind, collected.files, text);
-  const bindingFor = bindingIndexFor(lib, kind, collected.files, text);
-  const slotsFor = slotIndexFor(lib, kind, collected.files, text);
+  const bindingFor = bindingIndexFor(parseArchetype, kind, collected.files, text);
+  const slotsFor = slotIndexFor(parseArchetype, kind, collected.files, text);
   const namesFor = archetypeNamesFor(kind, collected.files);
   const refs = archetypeRefs(plainOpt);
   const valueSets = declaredValueSets(collected.files.filter((f) => /\.t\.json$/i.test(f.path)).map((f) => f.text));

@@ -1,10 +1,10 @@
 import * as lib from "./vendor/ehrtslib-0.24.0-parser.min.js";
-import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, toAdl2 } from "./model.js?v=2026-12-23.4";
-import { templateKind } from "./template.js?v=2026-12-23.4";
-import { hostIcon } from "./hosts.js?v=2026-12-23.4";
+import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, toAdl2 } from "./model.js?v=2026-12-29.1";
+import { templateKind, prefetchListing } from "./template.js?v=2026-12-29.1";
+import { hostIcon } from "./hosts.js?v=2026-12-29.1";
 import { esc, linkify, rmOf, lozengeHtml as rmLozenge, bindingsHtml, commentHtml, annotationsHtml } from "./vendor/openehr-elements-0.4.0/index.js";
-import { linkKey } from "./repos.js?v=2026-12-23.4";
-import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-23.4";
+import { linkKey } from "./repos.js?v=2026-12-29.1";
+import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-29.1";
 
 const MARKMAP_URL = "https://cdn.jsdelivr.net/npm/markmap-view@0.18.13/+esm";
 // The full ehrtslib bundle (template flattening, Web Template) is only loaded for templates.
@@ -41,7 +41,7 @@ async function openDocument(text, src, localFiles = []) {
   let doc;
   try {
     if (kind) {
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-23.4")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-29.1")]);
       doc = await T.loadTemplate(core, { src, text, localFiles, onProgress: () => showBusy(what) });
     } else {
       doc = archetypeDoc(text);
@@ -75,7 +75,13 @@ async function openDocument(text, src, localFiles = []) {
 async function loadFromUrl(input) {
   const src = resolveSourceUrl(input);
   state.source = src;
-  showBusy(templateKind(src.path ?? "", "") ? "template" : /\.adls?$/i.test(src.path ?? "") ? "archetype" : "");
+  const isTemplate = !!templateKind(src.path ?? "", "");
+  if (isTemplate) {
+    // These take as long as the template itself: start them alongside it.
+    import(CORE_URL).catch(() => { /* reported when it is needed */ });
+    prefetchListing(src);
+  }
+  showBusy(isTemplate ? "template" : /\.adls?$/i.test(src.path ?? "") ? "archetype" : "");
   let res;
   try {
     res = await fetch(src.fetchUrl, { cache: "no-cache" });
@@ -358,12 +364,12 @@ async function downloadFileSet() {
       set = { files: doc.files, unresolved: doc.unresolved ?? [] };
     }
     if (!set) {
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-23.4")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-29.1")]);
       set = await T.collectFileSet(core, { src, text: state.rootText, localFiles: state.localFiles ?? [], onProgress: (m) => (btn.textContent = m) });
     }
     state.fileSet = set;
     btn.textContent = "Zipping…";
-    const { makeZip } = await import("./zip.js?v=2026-12-23.4");
+    const { makeZip } = await import("./zip.js?v=2026-12-29.1");
     const used = new Set();
     const entries = set.files.map((f) => {
       const folder = /\.adls?$/i.test(f.name) ? "archetypes" : "templates";
