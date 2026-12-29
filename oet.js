@@ -4,7 +4,7 @@
 // ehrtslib v0.21's OET compiler can't fill slots without node ids (such as
 // COMPOSITION.content), so this works on the view trees instead.
 
-import { prepareAdl, toPlain, TermLookup, buildViewTree, languagesOf, mergeComments, addWtPaths, addAnnotations, annotationsByPath, adlAnnotations, v } from "./model.js?v=2026-12-23.4";
+import { TermLookup, buildViewTree, languagesOf, mergeComments, addWtPaths, addAnnotations, annotationsByPath, adlAnnotations, v } from "./model.js?v=2026-12-29.1";
 
 const FILLER_TAGS = new Set(["Content", "Items", "Item", "Context", "Activity", "Description"]);
 
@@ -133,9 +133,9 @@ function restrictValues(node, rule) {
 
 /**
  * Build the view tree for a parsed OET.
- * `archetypeText(id)` returns ADL text (or undefined); `lib` is ehrtslib.
+ * `archetypeText(id)` returns ADL text (or undefined); `parseArchetype(text)` a plain archetype.
  */
-export function buildOetView(lib, oet, archetypeText, language) {
+export function buildOetView(parseArchetype, oet, archetypeText, language) {
   const warnings = [];
   const parsed = new Map(); // id → plain archetype
   const getArch = (id) => {
@@ -143,7 +143,11 @@ export function buildOetView(lib, oet, archetypeText, language) {
       const text = archetypeText(id);
       let arch = null;
       if (text) {
-        try { arch = mergeComments(toPlain(lib.parser.parseAdl(prepareAdl(text)).archetype), text); }
+        try {
+          arch = parseArchetype(text);
+          if (!arch) throw new Error("The parser returned no archetype.");
+          mergeComments(arch, text);
+        }
         catch (e) { warnings.push(`${id}: ${String(e.message).slice(0, 200)}`); }
       }
       parsed.set(id, arch);

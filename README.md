@@ -218,6 +218,10 @@ Limits:
 | `vendor/ehrtslib-0.24.0-parser.min.js` | [ehrtslib](https://github.com/ErikSundvall/ehrtslib) v0.24 parser bundle, used for archetypes (Apache-2.0, see `vendor/ehrtslib-LICENSE`) |
 | `vendor/ehrtslib-0.24.0-core.min.js` | the full ehrtslib bundle (1.4 MB), loaded only when a template is opened |
 
+Archetypes a template uses are kept in the browser (Cache API), so they are not downloaded
+again for the next template or visit. They are kept under their git blob sha, so a changed file
+is always fetched; files from the CKM mirror, which is not listed, are reused for a day.
+
 Markmap (`markmap-view@0.18.13`) is loaded from jsDelivr when the mind map is first opened.
 
 When you change any of the page's scripts, bump the `?v=` version everywhere it
