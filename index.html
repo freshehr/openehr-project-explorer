@@ -8,8 +8,8 @@
 <link rel="icon" href="assets/favicon.png" type="image/png" sizes="100x100">
 <link rel="apple-touch-icon" href="assets/favicon.png">
 <link rel="stylesheet" href="vendor/openehr-elements-0.4.0/elements.css">
-<link rel="stylesheet" href="styles.css?v=2026-12-29.1">
-<script type="module" src="app.js?v=2026-12-29.1"></script>
+<link rel="stylesheet" href="styles.css?v=2026-12-30.1">
+<script type="module" src="app.js?v=2026-12-30.1"></script>
 </head>
 <body>
 <header class="bar">
@@ -36,10 +36,22 @@
           <button type="submit">Search repositories</button>
         </form>
         <p class="small"><a href="search.html">See all repositories</a></p>
+        <p class="small share">Shareable link: <code>search.html?q=…&amp;topic=…</code></p>
       </section>
 
       <section class="choice">
-        <h2><span class="num">2</span> View an archetype or template</h2>
+        <h2><span class="num">2</span> View a repository</h2>
+        <p>Paste a link to a repository on GitHub, GitLab or Codeberg, or to one branch or folder in it, to browse its templates and archetypes.</p>
+        <form class="choice-form" action="repo.html" method="get">
+          <input type="text" inputmode="url" name="repo" required placeholder="https://github.com/owner/repository" aria-label="Repository URL" spellcheck="false" autocapitalize="off" autocomplete="off">
+          <button type="submit">View repository</button>
+        </form>
+        <p class="small">Try a repository: <a href="repo.html?repo=github.com/freshehrteam/highland-hospice">freshEHR Highland Hospice</a></p>
+        <p class="small share">Shareable link: <code>repo.html?repo=&lt;repository link&gt;</code>, with <code>&amp;file=&lt;path&gt;</code> to open one file in it</p>
+      </section>
+
+      <section class="choice">
+        <h2><span class="num">3</span> View an archetype or template</h2>
         <p>Paste a link to a file on GitHub, GitLab or Codeberg (any branch, tag or commit), or open files from your computer.</p>
         <form class="choice-form" action="./" method="get">
           <input type="url" name="url" required placeholder="https://github.com/…/file.adl" aria-label="Archetype or template URL" spellcheck="false" autocomplete="off">
@@ -58,10 +70,9 @@
           <a data-example="https://github.com/openEHR/CKM-mirror/blob/master/local/templates/composition/EAR%20Primary%20Hip%20Arthroplasty%20Report.oet">Hip arthroplasty (.oet)</a> ·
           <a data-example="https://github.com/ErikSundvall/ehrtslib/blob/main/test_data/opt14/ehrbase_blood_pressure_simple.de.v0.opt">Blood pressure (.opt)</a>
         </p>
+        <p class="small share">Shareable link: <code>?url=&lt;file link&gt;</code>, with <code>&amp;lang=nb</code> for the language and <code>&amp;view=mindmap</code> or <code>&amp;view=source</code> for the view</p>
       </section>
     </div>
-
-    <p class="hint">Shareable links: <code>?url=&lt;file link&gt;&amp;lang=nb&amp;view=mindmap</code> (or <code>view=source</code>) · <code>search.html?q=…&amp;topic=…</code></p>
   </section>
 
   <section id="status" class="status" role="status" aria-live="polite" hidden></section>
