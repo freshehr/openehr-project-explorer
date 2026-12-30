@@ -112,6 +112,7 @@ main { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 24px 20
 .empty .examples a { cursor: pointer; }
 .choice .share { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
 .hint code, .share code { background: var(--faint); padding: 1px 5px; border-radius: 4px; }
+.hint code, .share code { overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 
 .status { padding: 14px 16px; border-radius: 8px; background: var(--faint); color: var(--muted); }
 .status.error { background: #fdecec; color: #8a1c1c; }
