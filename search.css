@@ -17,7 +17,13 @@ main { width: 100%; max-width: 980px; margin: 0 auto; padding: 20px; }
   width: 100%; max-width: 520px; font-family: var(--mono); font-size: 14px; padding: 6px 10px;
   border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink);
 }
-.topic-links { font-size: 13px; }
+.providers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; color: var(--muted); font-size: 14px; }
+.provider { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; }
+.provider:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.provider-icon { display: inline-flex; width: 16px; height: 16px; }
+.provider .host-icon { color: inherit; }
+.provider[aria-pressed=true]::after { content: "✓"; font-weight: 700; }
+.provider[aria-pressed=false] { background: transparent; color: var(--muted); border: 1px dashed var(--muted); }
 .source-status { font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .source-status .err { color: #b3261e; }
 .source-status button { font-size: 12px; padding: 1px 8px; }
@@ -42,8 +48,7 @@ main { width: 100%; max-width: 980px; margin: 0 auto; padding: 20px; }
 .repo-name:hover { text-decoration: underline; }
 .repo-name .owner { font-weight: 450; color: var(--muted); }
 .host { display: inline-flex; align-items: center; color: inherit; }
-#source-status span:not(.err), .topic-host { display: inline-flex; align-items: center; gap: 4px; }
-.topic-host + .topic-host { margin-left: 14px; }
+#source-status span:not(.err) { display: inline-flex; align-items: center; gap: 4px; }
 .repo-meta { justify-self: end; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .repo-desc { margin: 4px 0 6px; }
 .repo-desc.missing { color: var(--muted); font-style: italic; font-size: 13px; }
