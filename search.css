@@ -2,6 +2,7 @@
 main { width: 100%; max-width: 980px; margin: 0 auto; padding: 20px; }
 /* The filters and the links don't always fit on one line. */
 .bar { flex-wrap: wrap; }
+@media (min-width: 701px) and (max-width: 860px) { .bar .load { flex-basis: 100%; min-width: 0; order: 1; } }
 .load select {
   font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 6px;
   border: 1px solid var(--line); background: var(--bg); color: var(--ink);
