@@ -19,6 +19,10 @@ main { width: 100%; max-width: 980px; margin: 0 auto; padding: 20px; }
 .source-status .err { color: #b3261e; }
 .source-status button { font-size: 12px; padding: 1px 8px; }
 
+.searching { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--muted); }
+.searching[hidden] { display: none; }
+.searching .spinner { width: 26px; height: 26px; }
+
 .results { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 20px; }
 .results .none { color: var(--muted); padding: 20px 0; }
 .repo {
