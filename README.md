@@ -85,11 +85,16 @@ Example:
 
 `search.html` lists public repositories on GitHub, GitLab and Codeberg tagged with the topic
 `openehr-content` or `openehr-knowledge-resources`. Filter by name, owner, description
-or topic, limit to one host, and sort by last update, stars or name; each repository
+or topic, and sort by last update, stars or name; each repository
 links to its README. Opening a repository lists its **templates** and **archetypes**
 separately (archetypes grouped by RM type), each with the name and description of its
 root node and a link to view it here. Other topics can be searched with
-`search.html?topic=<topic>,<topic>`; `q`, `host` and `sort` also go in the URL.
+`search.html?topic=<topic>,<topic>`; `q` and `sort` also go in the URL.
+
+The **Search on** buttons choose the providers. GitHub and GitLab are on to begin with and
+Codeberg is off, because it often limits searches; a provider that is off is not contacted by the search.
+Any other choice goes into the URL as `host`, such as `search.html?host=github,codeberg`
+(`host=none` when all are off). Repositories added by link show whichever providers are on.
 
 To have a repository listed, add one of those topics to it.
 
@@ -149,8 +154,7 @@ Notes:
   terms of its own, so its purpose is shown instead.
 - Codeberg often throttles its repository search API, and a throttled answer has no
   CORS header, so the browser only sees a failure. The page then shows the last
-  results this browser got (with their age), links to Codeberg's own topic pages,
-  and a Retry button.
+  results this browser got (with their age) and a Retry button.
 
 ## Templates
 

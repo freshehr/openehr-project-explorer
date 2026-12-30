@@ -4,25 +4,24 @@
 // description and a link to view them in the viewer. Runs in the browser.
 
 import { esc } from "./vendor/openehr-elements-0.4.0/index.js";
-import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-30.3";
-import { fileGroup, fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-30.3";
-import { cached, store, baseName, repoId, relTime, indexReady, indexed, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-30.3";
-import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-30.3";
-import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-30.3";
+import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-30.4";
+import { fileGroup, fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-30.4";
+import { cached, store, baseName, repoId, relTime, indexReady, indexed, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-30.4";
+import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-30.4";
+import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-30.4";
 
 const $ = (id) => document.getElementById(id);
 const TOPIC_RE = /^[a-z0-9][a-z0-9-]{0,49}$/;
 const DEFAULT_TOPICS = ["openehr-content", "openehr-knowledge-resources"];
 const HOSTS = ["github", "gitlab", "codeberg"];
+// Codeberg often limits searches, so it is only searched when turned on.
+const DEFAULT_ON = ["github", "gitlab"];
 
 const emptyRepos = () => Object.fromEntries(HOSTS.map((h) => [h, []]));
-const state = { topics: DEFAULT_TOPICS, repos: emptyRepos(), status: {}, stale: {}, added: [] };
+const state = { topics: DEFAULT_TOPICS, repos: emptyRepos(), status: {}, stale: {}, added: [], on: new Set(DEFAULT_ON) };
 
-const topicLink = (host, topic) => ({
-  github: `https://github.com/topics/${encodeURIComponent(topic)}`,
-  gitlab: `https://gitlab.com/explore/projects/topics/${encodeURIComponent(topic)}`,
-  codeberg: `https://codeberg.org/explore/repos?q=${encodeURIComponent(topic)}&topic=1`,
-})[host];
+/** The providers being searched, in their usual order. */
+const activeHosts = () => HOSTS.filter((h) => state.on.has(h));
 
 // ---------- Repository search ----------
 
@@ -88,10 +87,12 @@ async function addRepo(text, { open = true } = {}) {
 const lastKey = (host) => `oc-last:${host}:${state.topics.join(",")}`;
 
 async function load(host) {
+  const topics = state.topics;
   state.status[host] = "loading";
   state.stale[host] = undefined;
   renderStatus();
   const { repos, error, complete } = await searchHost(host);
+  if (topics !== state.topics) return; // The topics changed meanwhile; their own search is under way.
   state.repos[host] = repos;
   state.status[host] = error ?? "ok";
   if (complete) {
@@ -104,6 +105,7 @@ async function load(host) {
     if (!state.repos[host].length) {
       // Nothing saved in this browser: use the repositories the index found.
       const ix = await indexReady;
+      if (topics !== state.topics) return;
       const fromIndex = (ix?.repos ?? []).filter((e) => e.host === host && e.listed === "topic"
         && e.topics.some((t) => state.topics.includes(t.toLowerCase())));
       if (fromIndex.length) {
@@ -127,7 +129,7 @@ const indexHay = (f) => `${f[0]} ${baseName(f[0])} ${f[1] ?? ""} ${rmTypeOf(f[0]
 
 /** The spinner: on while any host is searched, or while a file filter waits for the index. */
 function renderSearching() {
-  const hosts = HOSTS.filter((h) => state.status[h] === "loading").map((h) => HOST_LABEL[h]);
+  const hosts = activeHosts().filter((h) => state.status[h] === "loading").map((h) => HOST_LABEL[h]);
   const waiting = !state.indexSettled && !!$("file-filter").value.trim();
   const text = hosts.length ? `Searching ${hosts.join(", ").replace(/, ([^,]*)$/, " and $1")}…`
     : waiting ? "Searching templates and archetypes…" : "";
@@ -137,7 +139,7 @@ function renderSearching() {
 
 function renderStatus() {
   renderSearching();
-  $("source-status").innerHTML = HOSTS.map((h) => {
+  $("source-status").innerHTML = activeHosts().map((h) => {
     const s = state.status[h];
     const n = state.repos[h].length;
     const count = `${n} ${n === 1 ? "repository" : "repositories"}`;
@@ -150,11 +152,6 @@ function renderStatus() {
   }).join("");
 }
 
-function renderTopicLinks() {
-  $("topic-links").innerHTML = HOSTS.map((h) => `<span class="topic-host">${hostIcon(h)} <span>${state.topics.map((t) =>
-    `<a href="${esc(topicLink(h, t))}" target="_blank" rel="noopener">#${esc(t)}</a>`).join(", ")}</span></span>`).join("");
-}
-
 function matches(r, q) {
   if (!q) return true;
   const hay = `${r.owner}/${r.repo} ${r.description} ${r.topics.join(" ")}`.toLowerCase();
@@ -164,20 +161,19 @@ function matches(r, q) {
 
 function render() {
   const q = $("filter").value.trim();
-  const host = $("host").value;
   const sort = $("sort").value;
   const addedIds = new Set(state.added.map(repoId));
-  const found = HOSTS.flatMap((h) => state.repos[h]);
+  const found = activeHosts().flatMap((h) => state.repos[h]);
   const foundIds = new Set(found.map((r) => repoId(r).toLowerCase()));
   const list = [...found, ...extraRepos().filter((r) => !foundIds.has(repoId(r).toLowerCase()))]
-    .filter((r) => !addedIds.has(repoId(r)) && (!host || r.host === host) && matches(r, q));
+    .filter((r) => !addedIds.has(repoId(r)) && state.on.has(r.host) && matches(r, q));
   list.sort((a, b) =>
     sort === "stars" ? b.stars - a.stars || a.repo.localeCompare(b.repo)
     : sort === "name" ? `${a.owner}/${a.repo}`.localeCompare(`${b.owner}/${b.repo}`, undefined, { sensitivity: "base" })
     : Date.parse(b.updated ?? 0) - Date.parse(a.updated ?? 0));
 
-  const busy = Object.values(state.status).includes("loading");
-  const none = list.length || busy ? "" : `<p class="none">${q || host ? "No repositories match the filter." : "No repositories found with these topics."}</p>`;
+  const busy = activeHosts().some((h) => state.status[h] === "loading");
+  const none = list.length || busy ? "" : `<p class="none">${!state.on.size ? "Choose at least one provider to search." : q ? "No repositories match the filter." : "No repositories found with these topics."}</p>`;
   // Keep open file lists open across re-renders.
   const wasOpen = new Set([...$("results").querySelectorAll(".repo")].filter((a) => a.querySelector("details[data-files]")?.open).map((a) => a.dataset.id));
   $("results").innerHTML = [...state.added, ...list].map((r) => `<article class="repo${r.added ? " added" : ""}" data-id="${esc(repoId(r))}">
@@ -345,7 +341,8 @@ function syncUrl() {
   if (state.topics.join(",") !== DEFAULT_TOPICS.join(",")) p.set("topic", state.topics.join(","));
   if ($("filter").value.trim()) p.set("q", $("filter").value.trim());
   if ($("file-filter").value.trim()) p.set("files", $("file-filter").value.trim());
-  if ($("host").value) p.set("host", $("host").value);
+  const on = activeHosts().join(",");
+  if (on !== DEFAULT_ON.join(",")) p.set("host", on || "none");
   if ($("sort").value !== "updated") p.set("sort", $("sort").value);
   for (const r of [...state.added].reverse()) p.append("repo", linkKey(r));
   const qs = p.toString();
@@ -355,9 +352,33 @@ function syncUrl() {
 function setTopics(topics) {
   state.topics = topics;
   $("topic").value = topics.join(", ");
-  renderTopicLinks();
   state.repos = emptyRepos();
-  for (const h of HOSTS) load(h);
+  state.status = {};
+  for (const h of activeHosts()) load(h);
+  if (!state.on.size) { renderStatus(); render(); }
+}
+
+/** The providers named in a link's `host` (comma-separated, or "none"); the default ones if it names none. */
+function parseHosts(s) {
+  if (s === "none") return [];
+  const list = String(s ?? "").toLowerCase().split(",").map((h) => h.trim()).filter((h) => HOSTS.includes(h));
+  return list.length ? list : DEFAULT_ON;
+}
+
+function renderProviders() {
+  for (const b of $("providers").querySelectorAll("[data-provider]")) b.setAttribute("aria-pressed", String(state.on.has(b.dataset.provider)));
+}
+
+/** Turns a provider on, searching it unless its results are already here, or off, hiding them. */
+function toggleProvider(host) {
+  if (!state.on.delete(host)) {
+    state.on.add(host);
+    if (!["ok", "loading"].includes(state.status[host])) load(host);
+  }
+  renderProviders();
+  renderStatus();
+  render();
+  syncUrl();
 }
 
 function init() {
@@ -369,12 +390,17 @@ function init() {
     clearTimeout(filterTimer);
     filterTimer = setTimeout(() => { renderSearching(); filterAllFiles(); syncUrl(); }, 200);
   });
-  if (HOSTS.includes(p.get("host"))) $("host").value = p.get("host");
+  state.on = new Set(parseHosts(p.get("host")));
+  for (const b of $("providers").querySelectorAll("[data-provider]")) {
+    b.querySelector(".provider-icon").innerHTML = hostIcon(b.dataset.provider);
+    b.addEventListener("click", () => toggleProvider(b.dataset.provider));
+  }
+  renderProviders();
   if (["stars", "name"].includes(p.get("sort"))) $("sort").value = p.get("sort");
 
   $("search-form").addEventListener("submit", (e) => e.preventDefault());
   $("add-form").addEventListener("submit", (e) => { e.preventDefault(); addRepo($("add-repo").value); });
-  for (const id of ["filter", "host", "sort"]) $(id).addEventListener("input", () => { render(); syncUrl(); });
+  for (const id of ["filter", "sort"]) $(id).addEventListener("input", () => { render(); syncUrl(); });
   $("topic").addEventListener("change", () => {
     const t = parseTopics($("topic").value);
     if (!t) { $("topic").value = state.topics.join(", "); return; }

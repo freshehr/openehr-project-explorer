@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Search repositories · openEHR Project Explorer</title>
+<title>Search openEHR Knowledge Resource repositories · openEHR Project Explorer</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/favicon.png" type="image/png" sizes="100x100">
 <link rel="apple-touch-icon" href="assets/favicon.png">
 <link rel="stylesheet" href="vendor/openehr-elements-0.4.0/elements.css">
-<link rel="stylesheet" href="styles.css?v=2026-12-30.3">
-<link rel="stylesheet" href="search.css?v=2026-12-30.3">
+<link rel="stylesheet" href="styles.css?v=2026-12-30.4">
+<link rel="stylesheet" href="search.css?v=2026-12-30.4">
 <!-- Everything search.js imports, so that it loads at once rather than one import after another. -->
-<link rel="modulepreload" href="search.js?v=2026-12-30.3">
-<link rel="modulepreload" href="template.js?v=2026-12-30.3">
-<link rel="modulepreload" href="summary.js?v=2026-12-30.3">
-<link rel="modulepreload" href="files.js?v=2026-12-30.3">
-<link rel="modulepreload" href="hosts.js?v=2026-12-30.3">
-<link rel="modulepreload" href="repos.js?v=2026-12-30.3">
-<link rel="modulepreload" href="model.js?v=2026-12-30.3">
-<link rel="modulepreload" href="oet.js?v=2026-12-30.3">
-<link rel="modulepreload" href="openehr-terminology.js?v=2026-12-30.3">
+<link rel="modulepreload" href="search.js?v=2026-12-30.4">
+<link rel="modulepreload" href="template.js?v=2026-12-30.4">
+<link rel="modulepreload" href="summary.js?v=2026-12-30.4">
+<link rel="modulepreload" href="files.js?v=2026-12-30.4">
+<link rel="modulepreload" href="hosts.js?v=2026-12-30.4">
+<link rel="modulepreload" href="repos.js?v=2026-12-30.4">
+<link rel="modulepreload" href="model.js?v=2026-12-30.4">
+<link rel="modulepreload" href="oet.js?v=2026-12-30.4">
+<link rel="modulepreload" href="openehr-terminology.js?v=2026-12-30.4">
 <link rel="modulepreload" href="vendor/openehr-elements-0.4.0/index.js">
 <link rel="modulepreload" href="vendor/openehr-elements-0.4.0/oe-lozenge.js">
 <link rel="modulepreload" href="vendor/openehr-elements-0.4.0/oe-template-tree.js">
@@ -32,12 +32,6 @@
   <form id="search-form" class="load">
     <input id="filter" type="search" placeholder="Filter repositories" title="Matches name, owner, description and topics" spellcheck="false" autocomplete="off" aria-label="Filter repositories">
     <input id="file-filter" type="search" placeholder="Filter templates and archetypes" spellcheck="false" autocomplete="off" aria-label="Filter templates and archetypes" title="Matches name, RM type, format, path and description in every open list of templates and archetypes">
-    <select id="host" aria-label="Host">
-      <option value="">All hosts</option>
-      <option value="github">GitHub only</option>
-      <option value="gitlab">GitLab only</option>
-      <option value="codeberg">Codeberg only</option>
-    </select>
     <select id="sort" aria-label="Sort">
       <option value="updated">Recently updated</option>
       <option value="stars">Most stars</option>
@@ -49,10 +43,15 @@
 
 <main>
   <section class="search-head">
-    <h1>openEHR content repositories</h1>
-    <p>Public repositories on GitHub, GitLab and Codeberg tagged with any of these topics:</p>
+    <h1>Search openEHR Knowledge Resource repositories</h1>
+    <p>Public repositories tagged with any of these topics:</p>
     <p class="topic-row"><input id="topic" value="openehr-content, openehr-knowledge-resources" spellcheck="false" aria-label="Topics, separated by commas"></p>
-    <p class="topic-links" id="topic-links"></p>
+    <div id="providers" class="providers" role="group" aria-label="Providers to search">
+      <span>Search on:</span>
+      <button type="button" class="provider" data-provider="github" aria-pressed="true"><span class="provider-icon" aria-hidden="true"></span>GitHub</button>
+      <button type="button" class="provider" data-provider="gitlab" aria-pressed="true"><span class="provider-icon" aria-hidden="true"></span>GitLab</button>
+      <button type="button" class="provider" data-provider="codeberg" aria-pressed="false"><span class="provider-icon" aria-hidden="true"></span>Codeberg</button>
+    </div>
     <p>Open a repository to see its templates and archetypes, with the description of each one's root node, and view them here.</p>
     <p id="source-status" class="source-status"></p>
     <form id="add-form" class="add-repo">
@@ -64,16 +63,16 @@
     <p id="file-status" class="file-status" aria-live="polite" hidden></p>
   </section>
 
-  <p id="searching" class="searching" role="status"><span class="spinner" aria-hidden="true"></span><span id="searching-text">Searching GitHub, GitLab and Codeberg…</span></p>
+  <p id="searching" class="searching" role="status"><span class="spinner" aria-hidden="true"></span><span id="searching-text">Searching GitHub and GitLab…</span></p>
   <!-- After the spinner, which shows until search.js takes over, so that a failed load can replace it. -->
-  <script type="module" src="search.js?v=2026-12-30.3" onerror="document.getElementById('searching').textContent = 'The search could not be loaded. Reload the page to try again.'"></script>
+  <script type="module" src="search.js?v=2026-12-30.4" onerror="document.getElementById('searching').textContent = 'The search could not be loaded. Reload the page to try again.'"></script>
 
   <section id="results" class="results" aria-live="polite"></section>
 
   <p class="hint">To list your own repository here, add the topic <code>openehr-content</code> or <code>openehr-knowledge-resources</code> to it
     (GitHub: the ⚙ next to <i>About</i>; GitLab: <i>Settings › General › Topics</i>; Codeberg: <i>Manage topics</i> on the repository page),
     or <a href="https://github.com/ehrfixian/openehr-content-index/edit/main/extra-repos.txt" target="_blank" rel="noopener">add its link to the index's list</a> of extra repositories.
-    Shareable link: <code>https://freshehr.github.io/openehr-project-explorer/search.html?topic=a,b&amp;q=…&amp;files=…&amp;repo=github.com/owner/repo</code></p>
+    Shareable link: <code>https://freshehr.github.io/openehr-project-explorer/search.html?topic=a,b&amp;host=github,codeberg&amp;q=…&amp;files=…&amp;repo=github.com/owner/repo</code></p>
 </main>
 
 <footer>
