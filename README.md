@@ -99,6 +99,18 @@ or folder (`…/tree/<branch>/<folder>` on GitHub, `…/-/tree/…` on GitLab, `
 Codeberg) lists only that branch or folder. Added repositories go into the URL as
 `search.html?repo=github.com/owner/repo` (repeatable), so the list can be shared.
 
+## Viewing one repository
+
+`repo.html` lists one repository's templates and archetypes beside the viewer. Paste the
+repository's link into **View a repository** on the opening page, or link to it directly:
+
+```
+repo.html?repo=<repository, branch or folder link>[&file=<path of a file in it>]
+```
+
+For example `repo.html?repo=github.com/freshehr/highland-hospice`. It takes the same
+GitHub, GitLab and Codeberg links as **Or list any repository** above.
+
 ### The search index
 
 The search page loads the [openEHR content index](https://github.com/ehrfixian/openehr-content-index), a static file
