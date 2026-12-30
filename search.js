@@ -4,11 +4,11 @@
 // description and a link to view them in the viewer. Runs in the browser.
 
 import { esc } from "./vendor/openehr-elements-0.4.0/index.js";
-import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-30.1";
-import { fileGroup, fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-30.1";
-import { cached, store, baseName, repoId, relTime, indexReady, indexed, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-30.1";
-import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-30.1";
-import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-30.1";
+import { viewUrlFor, resolveSourceUrl } from "./template.js?v=2026-12-30.2";
+import { fileGroup, fileFormat, rmTypeOf, rmLozenge } from "./summary.js?v=2026-12-30.2";
+import { cached, store, baseName, repoId, relTime, indexReady, indexed, repoFiles, groupPaths, watchRows } from "./files.js?v=2026-12-30.2";
+import { HOST_LABEL, hostIcon } from "./hosts.js?v=2026-12-30.2";
+import { SEARCH, parseRepoLink, fetchRepo, linkKey } from "./repos.js?v=2026-12-30.2";
 
 const $ = (id) => document.getElementById(id);
 const TOPIC_RE = /^[a-z0-9][a-z0-9-]{0,49}$/;
@@ -118,14 +118,25 @@ async function load(host) {
 
 // ---------- Prebuilt index ----------
 
-indexReady.then((ix) => { state.index = ix; });
+indexReady.then((ix) => { state.index = ix; }).finally(() => { state.indexSettled = true; renderSearching(); });
 
 /** Text the file filter matches for an indexed file (same fields as a row on screen, plus keywords and purpose). */
 const indexHay = (f) => `${f[0]} ${baseName(f[0])} ${f[1] ?? ""} ${rmTypeOf(f[0]) ?? f[5] ?? ""} ${fileFormat(f[0])} ${f[2] ?? ""} ${f[3] ?? ""} ${f[4] ?? ""}`.toLowerCase();
 
 // ---------- Rendering: repositories ----------
 
+/** The spinner: on while any host is searched, or while a file filter waits for the index. */
+function renderSearching() {
+  const hosts = HOSTS.filter((h) => state.status[h] === "loading").map((h) => HOST_LABEL[h]);
+  const waiting = !state.indexSettled && !!$("file-filter").value.trim();
+  const text = hosts.length ? `Searching ${hosts.join(", ").replace(/, ([^,]*)$/, " and $1")}…`
+    : waiting ? "Searching templates and archetypes…" : "";
+  $("searching").hidden = !text;
+  if ($("searching-text").textContent !== text) $("searching-text").textContent = text;
+}
+
 function renderStatus() {
+  renderSearching();
   $("source-status").innerHTML = HOSTS.map((h) => {
     const s = state.status[h];
     const n = state.repos[h].length;
@@ -166,7 +177,7 @@ function render() {
     : Date.parse(b.updated ?? 0) - Date.parse(a.updated ?? 0));
 
   const busy = Object.values(state.status).includes("loading");
-  const none = list.length ? "" : `<p class="none">${busy ? "Searching…" : q || host ? "No repositories match the filter." : "No repositories found with these topics."}</p>`;
+  const none = list.length || busy ? "" : `<p class="none">${q || host ? "No repositories match the filter." : "No repositories found with these topics."}</p>`;
   // Keep open file lists open across re-renders.
   const wasOpen = new Set([...$("results").querySelectorAll(".repo")].filter((a) => a.querySelector("details[data-files]")?.open).map((a) => a.dataset.id));
   $("results").innerHTML = [...state.added, ...list].map((r) => `<article class="repo${r.added ? " added" : ""}" data-id="${esc(repoId(r))}">
@@ -356,7 +367,7 @@ function init() {
   let filterTimer;
   $("file-filter").addEventListener("input", () => {
     clearTimeout(filterTimer);
-    filterTimer = setTimeout(() => { filterAllFiles(); syncUrl(); }, 200);
+    filterTimer = setTimeout(() => { renderSearching(); filterAllFiles(); syncUrl(); }, 200);
   });
   if (HOSTS.includes(p.get("host"))) $("host").value = p.get("host");
   if (["stars", "name"].includes(p.get("sort"))) $("sort").value = p.get("sort");

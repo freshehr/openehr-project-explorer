@@ -8,9 +8,9 @@
 <link rel="icon" href="assets/favicon.png" type="image/png" sizes="100x100">
 <link rel="apple-touch-icon" href="assets/favicon.png">
 <link rel="stylesheet" href="vendor/openehr-elements-0.4.0/elements.css">
-<link rel="stylesheet" href="styles.css?v=2026-12-30.1">
-<link rel="stylesheet" href="search.css?v=2026-12-30.1">
-<script type="module" src="search.js?v=2026-12-30.1"></script>
+<link rel="stylesheet" href="styles.css?v=2026-12-30.2">
+<link rel="stylesheet" href="search.css?v=2026-12-30.2">
+<script type="module" src="search.js?v=2026-12-30.2"></script>
 </head>
 <body>
 <header class="bar">
@@ -49,6 +49,8 @@
     <p id="add-note" class="add-note" aria-live="polite"></p>
     <p id="file-status" class="file-status" aria-live="polite" hidden></p>
   </section>
+
+  <p id="searching" class="searching" role="status" hidden><span class="spinner" aria-hidden="true"></span><span id="searching-text"></span></p>
 
   <section id="results" class="results" aria-live="polite"></section>
 
