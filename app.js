@@ -1,10 +1,10 @@
 import * as lib from "./vendor/ehrtslib-0.24.0-parser.min.js";
-import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, toAdl2 } from "./model.js?v=2026-12-30.2";
-import { templateKind, prefetchListing } from "./template.js?v=2026-12-30.2";
-import { hostIcon } from "./hosts.js?v=2026-12-30.2";
+import { analyse, resolveSourceUrl, toMindmapData, toMarkdown, toAdl2 } from "./model.js?v=2026-12-30.3";
+import { templateKind, prefetchListing } from "./template.js?v=2026-12-30.3";
+import { hostIcon } from "./hosts.js?v=2026-12-30.3";
 import { esc, linkify, rmOf, lozengeHtml as rmLozenge, bindingsHtml, commentHtml, annotationsHtml } from "./vendor/openehr-elements-0.4.0/index.js";
-import { linkKey } from "./repos.js?v=2026-12-30.2";
-import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-30.2";
+import { linkKey } from "./repos.js?v=2026-12-30.3";
+import { highlight, languageOf, HIGHLIGHT_LIMIT } from "./syntax.js?v=2026-12-30.3";
 
 const MARKMAP_URL = "https://cdn.jsdelivr.net/npm/markmap-view@0.18.13/+esm";
 // The full ehrtslib bundle (template flattening, Web Template) is only loaded for templates.
@@ -41,7 +41,7 @@ async function openDocument(text, src, localFiles = []) {
   let doc;
   try {
     if (kind) {
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-30.2")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-30.3")]);
       doc = await T.loadTemplate(core, { src, text, localFiles, onProgress: () => showBusy(what) });
     } else {
       doc = archetypeDoc(text);
@@ -364,12 +364,12 @@ async function downloadFileSet() {
       set = { files: doc.files, unresolved: doc.unresolved ?? [] };
     }
     if (!set) {
-      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-30.2")]);
+      const [core, T] = await Promise.all([import(CORE_URL), import("./template.js?v=2026-12-30.3")]);
       set = await T.collectFileSet(core, { src, text: state.rootText, localFiles: state.localFiles ?? [], onProgress: (m) => (btn.textContent = m) });
     }
     state.fileSet = set;
     btn.textContent = "Zipping…";
-    const { makeZip } = await import("./zip.js?v=2026-12-30.2");
+    const { makeZip } = await import("./zip.js?v=2026-12-30.3");
     const used = new Set();
     const entries = set.files.map((f) => {
       const folder = /\.adls?$/i.test(f.name) ? "archetypes" : "templates";
