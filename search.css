@@ -1,5 +1,8 @@
 /* Search page for repositories tagged openehr-content. Builds on styles.css. */
 main { width: 100%; max-width: 980px; margin: 0 auto; padding: 20px; }
+/* The filters and the links don't always fit on one line. */
+.bar { flex-wrap: wrap; }
+@media (min-width: 701px) and (max-width: 860px) { .bar .load { flex-basis: 100%; min-width: 0; order: 1; } }
 .load select {
   font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 6px;
   border: 1px solid var(--line); background: var(--bg); color: var(--ink);
@@ -34,6 +37,7 @@ main { width: 100%; max-width: 980px; margin: 0 auto; padding: 20px; }
 .repo-name {
   font: inherit; font-weight: 650; font-size: 16px; color: var(--accent); text-align: left;
   background: none; border: 0; padding: 0; cursor: pointer;
+  white-space: normal; overflow-wrap: anywhere;
 }
 .repo-name:hover { text-decoration: underline; }
 .repo-name .owner { font-weight: 450; color: var(--muted); }
@@ -76,13 +80,14 @@ main { width: 100%; max-width: 980px; margin: 0 auto; padding: 20px; }
 .hint { color: var(--muted); font-size: 13px; }
 .hint code { background: var(--faint); padding: 1px 5px; border-radius: 4px; }
 
-@media (max-width: 640px) {
+@media (max-width: 700px) {
   .bar { flex-wrap: wrap; padding: 10px 16px; }
   .load { flex-wrap: wrap; }
   .load input[type=search] { flex-basis: 100%; }
   main { padding: 16px; }
   .repo { grid-template-columns: minmax(0, 1fr); }
   .repo-meta, .topics { justify-self: start; justify-content: flex-start; max-width: none; }
+  .repo-meta { white-space: normal; }
 }
 
 /* Repositories added by link */

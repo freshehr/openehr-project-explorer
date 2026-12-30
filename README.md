@@ -223,6 +223,7 @@ Limits:
 | --- | --- |
 | `index.html`, `styles.css` | page and styling (light and dark) |
 | `app.js` | loading, rendering, view switching, URL state |
+| `about.html`, `about.css`, `about.js` | the About page, which shows this README |
 | `model.js` | parsed archetype or Web Template → view tree, mind-map data, Markdown, URL rewriting (no DOM, runs in Node too) |
 | `template.js` | template loading: finding and fetching archetypes, flattening, Web Template, ordinal labels |
 | `oet.js` | `.oet` parsing and assembly |
@@ -234,7 +235,8 @@ Archetypes a template uses are kept in the browser (Cache API), so they are not 
 again for the next template or visit. They are kept under their git blob sha, so a changed file
 is always fetched; files from the CKM mirror, which is not listed, are reused for a day.
 
-Markmap (`markmap-view@0.18.13`) is loaded from jsDelivr when the mind map is first opened.
+Markmap (`markmap-view@0.18.13`) is loaded from jsDelivr when the mind map is first opened,
+and [marked](https://marked.js.org) (`marked@18.4.5`), which formats this README, when the About page is.
 
 When you change any of the page's scripts, bump the `?v=` version everywhere it
 appears (the `<script>` and stylesheet tags in `index.html` and the imports in `app.js`,

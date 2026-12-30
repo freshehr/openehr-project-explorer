@@ -1,0 +1,18 @@
+/* The README, formatted. Builds on styles.css. */
+.readme { max-width: 860px; margin: 0 auto; overflow-wrap: break-word; }
+.readme h1 { font-size: 28px; line-height: 1.25; margin: 0 0 12px; }
+.readme h2 { font-size: 21px; margin: 32px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.readme h3 { font-size: 17px; margin: 24px 0 8px; }
+/* Clear of the sticky header. */
+.readme :is(h1, h2, h3, h4, h5, h6) { scroll-margin-top: 70px; }
+.readme ul, .readme ol { padding-left: 22px; }
+.readme li { margin: 6px 0; }
+.readme code { background: var(--faint); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.readme pre { background: var(--faint); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
+.readme pre code { background: none; padding: 0; overflow-wrap: normal; }
+.table-box { overflow-x: auto; margin: 14px 0; }
+.readme table { border-collapse: collapse; font-size: 14px; min-width: 560px; width: 100%; }
+.readme th, .readme td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+.readme th { background: var(--faint); }
+/* The header takes two rows here. */
+@media (max-width: 700px) { .readme :is(h1, h2, h3, h4, h5, h6) { scroll-margin-top: 108px; } }
