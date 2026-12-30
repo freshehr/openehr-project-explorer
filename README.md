@@ -108,7 +108,7 @@ repository's link into **View a repository** on the opening page, or link to it 
 repo.html?repo=<repository, branch or folder link>[&file=<path of a file in it>]
 ```
 
-For example `repo.html?repo=github.com/freshehrteam/highland-hospice`. It takes the same
+For example `repo.html?repo=github.com/freshehr/highland-hospice`. It takes the same
 GitHub, GitLab and Codeberg links as **Or list any repository** above.
 
 ### The search index
