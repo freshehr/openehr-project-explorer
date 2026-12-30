@@ -10,7 +10,21 @@
 <link rel="stylesheet" href="vendor/openehr-elements-0.4.0/elements.css">
 <link rel="stylesheet" href="styles.css?v=2026-12-30.3">
 <link rel="stylesheet" href="search.css?v=2026-12-30.3">
-<script type="module" src="search.js?v=2026-12-30.3"></script>
+<!-- Everything search.js imports, so that it loads at once rather than one import after another. -->
+<link rel="modulepreload" href="search.js?v=2026-12-30.3">
+<link rel="modulepreload" href="template.js?v=2026-12-30.3">
+<link rel="modulepreload" href="summary.js?v=2026-12-30.3">
+<link rel="modulepreload" href="files.js?v=2026-12-30.3">
+<link rel="modulepreload" href="hosts.js?v=2026-12-30.3">
+<link rel="modulepreload" href="repos.js?v=2026-12-30.3">
+<link rel="modulepreload" href="model.js?v=2026-12-30.3">
+<link rel="modulepreload" href="oet.js?v=2026-12-30.3">
+<link rel="modulepreload" href="openehr-terminology.js?v=2026-12-30.3">
+<link rel="modulepreload" href="vendor/openehr-elements-0.4.0/index.js">
+<link rel="modulepreload" href="vendor/openehr-elements-0.4.0/oe-lozenge.js">
+<link rel="modulepreload" href="vendor/openehr-elements-0.4.0/oe-template-tree.js">
+<link rel="modulepreload" href="vendor/openehr-elements-0.4.0/rm.js">
+<link rel="modulepreload" href="vendor/openehr-elements-0.4.0/html.js">
 </head>
 <body>
 <header class="bar">
@@ -50,7 +64,9 @@
     <p id="file-status" class="file-status" aria-live="polite" hidden></p>
   </section>
 
-  <p id="searching" class="searching" role="status" hidden><span class="spinner" aria-hidden="true"></span><span id="searching-text"></span></p>
+  <p id="searching" class="searching" role="status"><span class="spinner" aria-hidden="true"></span><span id="searching-text">Searching GitHub, GitLab and Codeberg…</span></p>
+  <!-- After the spinner, which shows until search.js takes over, so that a failed load can replace it. -->
+  <script type="module" src="search.js?v=2026-12-30.3" onerror="document.getElementById('searching').textContent = 'The search could not be loaded. Reload the page to try again.'"></script>
 
   <section id="results" class="results" aria-live="polite"></section>
 
